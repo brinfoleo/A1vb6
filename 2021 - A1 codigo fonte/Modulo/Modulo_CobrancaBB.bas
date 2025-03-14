@@ -7,7 +7,7 @@ Public Sub mockLinhaDigitavel()
         banco:="001", _
         Moeda:="9", _
         Convenio:="3128557", _
-        Carteira:="17", _
+        carteira:="17", _
         NossoNumero:="00031285570000043986", _
         Valor:="0000010000", _
         FatorVencimento:=CalcularFatorVencimento("20/03/2025") _
@@ -21,7 +21,7 @@ Dim CodigoBarras As String
 CodigoBarras = GerarCodigoBarrasBB( _
     banco:="001", _
     Moeda:="9", _
-    Carteira:="17", _
+    carteira:="17", _
     NossoNumero:="00031285570000043986", _
     Valor:="0000010000", _
     FatorVencimento:=CalcularFatorVencimento("20/03/2025") _
@@ -33,7 +33,7 @@ Public Sub mockTestBBCob()
   
     'Modulo Homologacao
             Convenio = "3128557"
-            Carteira = "17"
+            carteira = "17"
             carteiraVariacao = "35"
             tipoConta = "4"
             cnpjPagador = "74910037000193"
@@ -84,119 +84,16 @@ Public Sub mockTestBBCob()
             Sacado = pgDadosSacado(2, "74910037000193", "187 CENTRAL CARIOCA DE PECAS LTDA-EPP", "RUA DE SANTANA", "20230260", "RIO DE JANEIRO", "CENTRO", "RJ", "22219755", "email@email.com")
  
             
-            API_BBCobranca "3128557", "17", "35", "4", "13/03/2025", "20/03/2025", "FAT123", "DUP123", "100.00", "0.00", vMulta, vJurosMora, "5", "2", "74910037000193", "98959112000179", "LIVRARIA CUNHA DA CUNHA", "00031285570000043986", Sacado, "MENSAGEM"
+            BBCobranca "3128557", "17", "35", "4", "13/03/2025", "20/03/2025", "FAT123", "DUP123", "100.00", "0.00", vMulta, vJurosMora, "5", "2", "74910037000193", "98959112000179", "LIVRARIA CUNHA DA CUNHA", "00031285570000043986", Sacado, "MENSAGEM"
             
-            
-'--------JSON
-'                    {
-'        "numeroConvenio": 3128557,
-'        "numeroCarteira": 17,
-'        "numeroVariacaoCarteira": 35,
-'        "codigoModalidade": 4,
-'        "dataEmissao": "13.03.2025",
-'        "dataVencimento": "20.03.2025",
-'        "valorOriginal": 100.00,
-'        "valorAbatimento": 0.00,
-'        "quantidadeDiasProtesto": 5,
-'        "quantidadeDiasNegativacao": 0,
-'        "orgaoNegativador": 10,
-'        "indicadorAceiteTituloVencido": "S",
-'        "numeroDiasLimiteRecebimento": 5,
-'        "codigoAceite": "A",
-'        "codigoTipoTitulo": 2,
-'        "descricaoTipoTitulo": "DM",
-'        "indicadorPermissaoRecebimentoParcial": "N",
-'        "numeroTituloBeneficiario": "FAT-2223",
-'        "campoUtilizacaoBeneficiario": "FAT-2223-1-1",
-'        "numeroTituloCliente": "00031285570000043986",
-'        "mensagemBloquetoOcorrencia": "",
-'        "desconto": {
-'        "tipo": 0,
-'        "dataExpiracao": "",
-'        "porcentagem": 0,
-'        "valor": 0.00
-'        },
-'        "segundoDesconto": {
-'        "dataExpiracao": "",
-'        "porcentagem": 0,
-'        "valor": 0
-'        },
-'        "terceiroDesconto": {
-'        "dataExpiracao": "",
-'        "porcentagem": 0,
-'        "valor": 0
-'        },
-'        "jurosMora": {
-'        "tipo": 1,
-'        "porcentagem": 0,
-'        "valor": 0.20
-'
-'        },
-'        "multa": {
-'        "tipo": 0,
-'        "data": "",
-'        "porcentagem": 0,
-'        "valor": 0.00
-'        },
-'        "pagador": {
-'        "tipoInscricao": 2,
-'        "numeroInscricao": "74910037000193",
-'        "nome": "187 CENTRAL CARIOCA DE PECAS LTDA-EPP",
-'        "endereco": "RUA DE SANTANA",
-'        "cep": "20230260",
-'        "cidade": "RIO DE JANEIRO",
-'        "bairro": "CENTRO",
-'        "uf": "RJ",
-'        "telefone": "22219755",
-'        "email": ""
-'         },
-'        "beneficiarioFinal": {
-'        "tipoInscricao": 2,
-'        "numeroInscricao": 98959112000179,
-'        "nome": "LIVRARIA CUNHA DA CUNHA"
-'        },
-'        "indicadorPix": "N"
-'        }
-'
-        
-'--------------RETORNO
-
-'        {
-'        "beneficiario": {
-'            "agencia": 452,
-'            "contaCorrente": 123873,
-'            "tipoEndereco": 1,
-'            "logradouro": "ST AUXILIAR DE GARAGENS RUA 9 LOTE 10",
-'            "bairro": "TAGUATINGA NORTE",
-'            "cidade": "BRASILIA",
-'            "codigoCidade": 2000,
-'            "uf": "DF",
-'            "cep": 72145760,
-'            "indicadorComprovacao": "0"
-'        },
-'        "qrCode": {
-'            "url": "",
-'            "txId": "",
-'            "emv": ""
-'        },
-'        "numero": "00031285570000043986",
-'        "numeroCarteira": 17,
-'        "numeroVariacaoCarteira": 35,
-'        "codigoCliente": 704950857,
-'        "linhaDigitavel": "00190000090312855700000043986173310260000010000",
-'        "codigoBarraNumerico": "00193102600000100000000003128557000004398617",
-'        "numeroContratoCobranca": 19581316,
-'        "urlImagemBoleto": "https://boleto.apps.bb.com.br/segunda-via/00190000090312855700000043986173310260000010000/74910037000193/0",
-'        "observacao": ""
-'        }
-            '-------------------
+   
             
 
 End Sub
 
 
-Private Sub API_BBCobranca(Convenio As String, _
-                        Carteira As String, _
+Private Sub BBCobranca(Convenio As String, _
+                        carteira As String, _
                         carteiraVariacao As String, _
                         tipoConta As String, _
                         dataEmissao As String, _
@@ -226,7 +123,7 @@ Private Sub API_BBCobranca(Convenio As String, _
 
     
     strJSON = strJSON & mJ("numeroConvenio", Convenio, 0) & "," & vbCrLf
-    strJSON = strJSON & mJ("numeroCarteira", Carteira, 0) & "," & vbCrLf
+    strJSON = strJSON & mJ("numeroCarteira", carteira, 0) & "," & vbCrLf
     strJSON = strJSON & mJ("numeroVariacaoCarteira", CInt(carteiraVariacao), 0) & "," & vbCrLf
     strJSON = strJSON & mJ("codigoModalidade", CInt(tipoConta), 0) & "," & vbCrLf
     
@@ -479,20 +376,20 @@ Private Function GerarCodigoBarrasBB( _
     ByVal NossoNumero As String, _
     ByVal Valor As String, _
     ByVal FatorVencimento As String, _
-    ByVal Carteira As String _
+    ByVal carteira As String _
 ) As String
 
     Dim CodigoBarras As String
     Dim DV As Integer
 
     ' 1. Monta o código de barras (sem o dígito verificador)
-    CodigoBarras = banco & Moeda & FatorVencimento & Valor & "000" & NossoNumero & Carteira
+    CodigoBarras = banco & Moeda & FatorVencimento & Valor & "000" & NossoNumero & carteira
 
     ' 2. Calcula o dígito verificador (Módulo 11)
     DV = Modulo11(CodigoBarras)
 
     ' 3. Insere o dígito verificador no código de barras
-    CodigoBarras = banco & Moeda & DV & FatorVencimento & Valor & "000" & NossoNumero & Carteira
+    CodigoBarras = banco & Moeda & DV & FatorVencimento & Valor & "000" & NossoNumero & carteira
 
     ' 4. Retorna o resultado
     GerarCodigoBarrasBB = CodigoBarras
@@ -516,7 +413,7 @@ Private Function GerarLinhaDigitavelBB( _
     ByVal banco As String, _
     ByVal Moeda As String, _
     ByVal Convenio As String, _
-    ByVal Carteira As String, _
+    ByVal carteira As String, _
     ByVal NossoNumero As String, _
     ByVal Valor As String, _
     ByVal FatorVencimento As String _
@@ -538,7 +435,7 @@ Private Function GerarLinhaDigitavelBB( _
     CodigoBarras = GerarCodigoBarrasBB( _
                                         banco:=banco, _
                                         Moeda:=Moeda, _
-                                        Carteira:=Carteira, _
+                                        carteira:=carteira, _
                                         NossoNumero:=NossoNumero, _
                                         Valor:=Valor, _
                                         FatorVencimento:=FatorVencimento _

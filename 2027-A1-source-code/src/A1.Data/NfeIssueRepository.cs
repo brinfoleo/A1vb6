@@ -13,6 +13,8 @@ public sealed partial class NfeIssueRepository(Database database, Session sessio
         "SELECT Id, Descricao FROM faturamentotiponotafiscal WHERE Id_Empresa = @company ORDER BY Id",
         r => new LookupItem(r.Number("Id"), $"{r.Number("Id"):000} - {r.Text("Descricao")}"), Company);
 
+    public NfeRow? Config() => Rows("SELECT * FROM configuracoes WHERE Id_Empresa = @company").FirstOrDefault();
+
     public NfeRow? InvoiceType(int id) => One("faturamentotiponotafiscal", id);
 
     public NfeRow? PreSale(int id) => One("faturamentopv", id);
@@ -21,7 +23,7 @@ public sealed partial class NfeIssueRepository(Database database, Session sessio
 
     public IssueSource Source(int preSaleId, int typeId)
     {
-        var config = Rows("SELECT * FROM configuracoes WHERE Id_Empresa = @company").FirstOrDefault()
+        var config = Config()
             ?? throw new IssueException("Configurações da empresa não encontradas.");
         var sale = PreSale(preSaleId) ?? throw new IssueException($"Pré-venda {preSaleId} não encontrada.");
         var type = InvoiceType(typeId) ?? throw new IssueException("Tipo de nota fiscal não encontrado.");

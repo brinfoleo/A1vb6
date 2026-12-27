@@ -38,7 +38,7 @@ screen: **nobody has yet used these screens by hand**, apart from the first regi
 | Customers, suppliers, carriers | Full registers | Save and delete |
 | Products and simple registers | Stock, finance, tax and payroll tables | Save and delete |
 | Pre-sale | Issue, taxes, instalments, printing | Figures compared on 150 records; save and delete |
-| NF-e issue | From a pre-sale: stock, receivables, UniNFe text | Text file identical to VB6 on 8 invoices; save |
+| NF-e issue | Laid out as in VB6; from a pre-sale: stock, receivables, UniNFe text | Text file identical to VB6 on 8 invoices; save. The new screen only with in-memory data |
 | NF-e manager | Same layout as VB6: filters, automatic update, details, e-mail history, XML export | Screen driven with in-memory data; queries not run against MySQL |
 | NF-e events | Read returns, cancel, correction letter, void numbers, delete | Database effects; nothing sent to SEFAZ |
 | Purchase invoices | Import the supplier XML: stock and payables; delete | Save and delete with a made-up XML |
@@ -52,6 +52,15 @@ screen: **nobody has yet used these screens by hand**, apart from the first regi
 
 Not tested at all: **printing** (boletos, pre-sale, reports, time sheet), sending a text file to UniNFe,
 bank registration, and Bradesco slips with the bank.
+
+## Layout compared with VB6
+
+Laid out from the VB6 forms: company, settings, users and groups, registers, products, customers, suppliers,
+carriers, pre-sale, invoice types, recurring titles, NF-e issue, NF-e manager, and the financial manager with
+its filter and title screen.
+
+Still laid out by hand: cash book, batch settlement, pre-sale instalments, voiding NF-e numbers, purchase
+invoices, stock, payroll, commission, time sheet, reports, sign-in and password change.
 
 ## Missing
 
@@ -166,6 +175,12 @@ Pre-sale:
 NF-e:
 
 - IBS and CBS are calculated line by line, as described under "Read first".
+- On the issue screen, Enter on the pre-sale already shown only checks it again, so typed notes are kept; VB6
+  puts the proposed notes back. Any change after the check means pressing Enter there again before sending.
+- The notes box keeps what was typed; the text VB6 appends on checking (seller, ICMS notices) is added to the
+  invoice only.
+- With automatic numbering, the issue screen shows the next number, locked; VB6 leaves it blank until saving.
+- "Manutenção da Tabela" on the issue screen is not available yet.
 
 Finance, stock and payroll:
 

@@ -78,6 +78,9 @@ public interface INfeIssueRepository
 {
     IReadOnlyList<LookupItem> InvoiceTypes();
 
+    /// <summary>The settings of the company, or null while none are stored.</summary>
+    NfeRow? Config();
+
     NfeRow? InvoiceType(int id);
 
     NfeRow? PreSale(int id);

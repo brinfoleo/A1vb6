@@ -15,14 +15,16 @@ internal sealed partial class PreSaleForm : RecordForm
     private readonly IPreSaleRepository _preSales;
     private readonly PreSaleSettings _settings;
     private readonly Permissions _permissions;
+    private readonly int _opening;
     private readonly List<PreSaleItem> _items = [];
     private List<Instalment> _instalments = [];
     private int _customerId;
     private bool _loading;
 
-    public PreSaleForm(Services services) : base(services.Audit)
+    /// <param name="id">The pre-sale to show on opening, or zero for none.</param>
+    public PreSaleForm(Services services, int id = 0) : base(services.Audit)
     {
-        _services = services;
+        (_services, _opening) = (services, id);
         _preSales = services.PreSales;
         _settings = _preSales.Settings();
         _permissions = services.Permissions.For(LegacyName);
@@ -40,6 +42,15 @@ internal sealed partial class PreSaleForm : RecordForm
     protected override string DeletionDetails => $"Pre Venda.: {CurrentId}";
 
     protected override Control[] BrowsingOnly => [txtID];
+
+    protected override void OnShown(EventArgs e)
+    {
+        base.OnShown(e);
+        if (!IsDisposed && _opening != 0)
+        {
+            ShowRecord(_opening);
+        }
+    }
 
     protected override SearchResult Search(string? column, string text, SearchMode mode) =>
         _preSales.Search(column, text, mode);

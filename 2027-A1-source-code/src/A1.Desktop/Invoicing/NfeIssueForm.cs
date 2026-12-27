@@ -1,75 +1,118 @@
 using System.Globalization;
 using A1.Core.Common;
+using A1.Core.Customers;
 using A1.Core.Invoicing;
 using A1.Desktop.Common;
+using A1.Desktop.Sales;
 
 namespace A1.Desktop.Invoicing;
 
 /// <summary>
-/// Issues an invoice from a pre-sale (VB6 formFaturamentoNFe): choose the invoice type and the pre-sale,
-/// validate, then store. Nothing is sent to SEFAZ from here; the text file is saved where the user chooses.
+/// Issues an invoice from a pre-sale, laid out as the VB6 formFaturamentoNFe: choose the invoice type, type the
+/// pre-sale and press Enter to check it, then send. Nothing goes to SEFAZ from here; the text file is saved where
+/// the user chooses.
 /// </summary>
-internal sealed class NfeIssueForm : Form
+internal sealed partial class NfeIssueForm : Form
 {
+    private readonly Services _services;
     private readonly INfeIssueRepository _issue;
-    private readonly INfeRepository _invoices;
     private readonly Permissions _permissions;
+    private readonly ToolStrip _toolbar = new() { GripStyle = ToolStripGripStyle.Hidden };
+    private readonly ToolStripButton _send;
 
-    private readonly ComboBox _type = new() { Location = new Point(96, 10), Width = 330, DropDownStyle = ComboBoxStyle.DropDownList };
-    private readonly TextBox _preSale = new() { Location = new Point(96, 38), Width = 90, MaxLength = 9 };
-    private readonly Label _recipient = new() { Location = new Point(196, 41), Size = new Size(470, 16), UseMnemonic = false };
-    private readonly TextBox _number = new() { Location = new Point(96, 66), Width = 90, MaxLength = 9 };
-    private readonly DateTimePicker _issued = new() { Location = new Point(262, 66), Width = 100, Format = DateTimePickerFormat.Short };
-    private readonly DateTimePicker _leaves = new() { Location = new Point(452, 66), Width = 100, Format = DateTimePickerFormat.Short };
-    private readonly TextBox _reference = new() { Location = new Point(96, 94), Width = 330, MaxLength = 44 };
-    private readonly TextBox _notes = new() { Location = new Point(96, 122), Size = new Size(570, 70), Multiline = true, ScrollBars = ScrollBars.Vertical };
-    private readonly TextBox _messages = new()
-    {
-        Location = new Point(8, 200), Size = new Size(658, 200), Multiline = true, ReadOnly = true,
-        ScrollBars = ScrollBars.Vertical, Font = new Font("Consolas", 8.25F),
-    };
-    private readonly Button _validate = new() { Text = "&Validar", Location = new Point(436, 408), Size = new Size(110, 30) };
-    private readonly Button _store = new() { Text = "&Gravar NF-e", Location = new Point(556, 408), Size = new Size(110, 30), Enabled = false };
-
+    private int _typeId;
+    private int _preSaleId;
     private IssueDraft? _draft;
     private IssueSource? _source;
 
     public NfeIssueForm(Services services)
     {
+        _services = services;
         _issue = services.Issue;
-        _invoices = services.Invoices;
         _permissions = services.Permissions.For("formFaturamentoNFe");
-        Text = "Emissão de Nota Fiscal";
         Font = new Font("Microsoft Sans Serif", 8.25F);
+        InitializeComponent();
         FormBorderStyle = FormBorderStyle.FixedSingle;
-        MaximizeBox = false;
-        AutoScaleDimensions = new SizeF(96F, 96F);
-        AutoScaleMode = AutoScaleMode.Dpi;
-        ClientSize = new Size(676, 446);
+        MaximizeBox = MinimizeBox = false;
+        StartPosition = FormStartPosition.Manual;
+        Location = Point.Empty;
 
-        Label Caption(string text, int x, int y) => new() { Text = text, Location = new Point(x, y), AutoSize = true };
-        Controls.AddRange(
-        [
-            Caption("Tipo de NF:", 8, 13), _type, Caption("Pré-venda:", 8, 41), _preSale, _recipient,
-            Caption("Número NF:", 8, 69), _number, Caption("Emissão:", 208, 69), _issued, Caption("Saída:", 410, 69), _leaves,
-            Caption("Chave ref.:", 8, 97), _reference, Caption("Observações:", 8, 125), _notes, _messages, _validate, _store,
-        ]);
+        AddButton("preview", "Vizualizar pré-venda", ViewPreSale);
+        AddButton("presaleedit", "Editar pré-venda", EditPreSale);
+        _send = AddButton("authorise", "Envia NF-e", Send);
+        _toolbar.Items.Add(new ToolStripSeparator());
+        AddButton("maintenance", "Manutenção da Tabela", Messages.NotMigrated);
+        Controls.Add(_toolbar);
 
-        foreach (var digits in new[] { _preSale, _number })
+        SetUpControls();
+        Reset();
+    }
+
+    private void SetUpControls()
+    {
+        // VB6 writes the frame captions and the descriptions in bold, and everything else in the normal weight.
+        var bold = new Font(Font, FontStyle.Bold);
+        foreach (var frame in new[] { Frame1, Frame2 })
         {
-            digits.KeyPress += (_, e) => e.Handled = !char.IsControl(e.KeyChar) && !char.IsAsciiDigit(e.KeyChar);
+            frame.Font = bold;
+            foreach (Control control in frame.Controls)
+            {
+                control.Font = Font;
+            }
         }
 
-        _type.SelectedIndexChanged += (_, _) => TypeChosen();
-        _preSale.Leave += (_, _) => PreSaleChosen();
-        foreach (Control input in new Control[] { _number, _issued, _leaves, _notes, _reference, _preSale, _type })
+        foreach (var label in new[] { lblTipoNF, lblNome, lblEmissao, lblValor })
         {
-            input.TextChanged += (_, _) => Forget();
+            label.Font = bold;
+            label.AutoSize = false;
+            label.UseMnemonic = false;
         }
 
-        _issued.ValueChanged += (_, _) => Forget();
-        _validate.Click += (_, _) => Check(true);
-        _store.Click += (_, _) => Store();
+        lblTipoNF.AutoEllipsis = true;
+        Frame2.TabIndex = 0;
+        Frame1.TabIndex = 1;
+
+        using (var search = Picture("search"))
+        {
+            btoPesqTipoNF.Image = new Bitmap(search);
+            btoPesqPedido.Image = new Bitmap(search);
+        }
+
+        txtObs.ScrollBars = ScrollBars.Vertical;
+        txtMsg.ReadOnly = true;
+        txtMsg.ScrollBars = ScrollBars.Vertical;
+        txtMsg.Font = new Font("Consolas", 8.25F);
+
+        DigitsOnly(txtTpNF, txtPedido, txtNumNota, txtrefNFe);
+        txtObs.KeyPress += (_, e) => e.Handled = e.KeyChar == '\r';
+        txtNumNota.Leave += (_, _) => PadNumber();
+
+        btoPesqTipoNF.Click += (_, _) => SearchType();
+        btoPesqPedido.Click += (_, _) => SearchPreSale();
+        txtTpNF.TextChanged += (_, _) =>
+        {
+            if (_typeId != 0 && txtTpNF.Text != _typeId.ToString(CultureInfo.InvariantCulture))
+            {
+                _typeId = 0;
+                lblTipoNF.Text = "";
+                EnableFields(null);
+                Forget();
+            }
+        };
+        txtPedido.TextChanged += (_, _) =>
+        {
+            if (_preSaleId != 0 && txtPedido.Text != _preSaleId.ToString(CultureInfo.InvariantCulture))
+            {
+                ForgetPreSale();
+            }
+        };
+        foreach (var box in new[] { txtNumNota, txtObs, txtrefNFe })
+        {
+            box.TextChanged += (_, _) => Forget();
+        }
+
+        dtpEmissao.ValueChanged += (_, _) => Forget();
+        dtpSaida.ValueChanged += (_, _) => Forget();
     }
 
     protected override void OnShown(EventArgs e)
@@ -82,84 +125,270 @@ internal sealed class NfeIssueForm : Form
             return;
         }
 
-        foreach (var type in _issue.InvoiceTypes())
-        {
-            _type.Items.Add(type);
-        }
-
-        _type.DisplayMember = nameof(Core.Customers.LookupItem.Text);
+        txtTpNF.Focus();
     }
 
-    private int TypeId => (_type.SelectedItem as Core.Customers.LookupItem)?.Id ?? 0;
+    protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+    {
+        switch (keyData)
+        {
+            case Keys.Enter when txtTpNF.Focused:
+                if (int.TryParse(txtTpNF.Text, out var type))
+                {
+                    ChooseType(type);
+                }
 
-    private int PreSaleId => int.TryParse(_preSale.Text, out var id) ? id : 0;
+                return true;
+            case Keys.Enter when txtPedido.Focused:
+                EnterPreSale();
+                return true;
+            case Keys.F3 when txtTpNF.Focused:
+                SearchType();
+                return true;
+            case Keys.F3 when txtPedido.Focused:
+                SearchPreSale();
+                return true;
+            case Keys.F3 when txtrefNFe.Focused:
+                SearchReference();
+                return true;
+            default:
+                return base.ProcessCmdKey(ref msg, keyData);
+        }
+    }
+
+    private static Bitmap Picture(string name)
+    {
+        using var stream = typeof(NfeIssueForm).Assembly.GetManifestResourceStream($"{name}.ico")!;
+        using var icon = new Icon(stream, 16, 16);
+        return icon.ToBitmap();
+    }
+
+    private ToolStripButton AddButton(string icon, string tooltip, Action action)
+    {
+        var button = new ToolStripButton(tooltip, Picture(icon), (_, _) => action())
+        {
+            DisplayStyle = ToolStripItemDisplayStyle.Image,
+        };
+        _toolbar.Items.Add(button);
+        return button;
+    }
+
+    private static void DigitsOnly(params TextBox[] boxes)
+    {
+        foreach (var box in boxes)
+        {
+            box.KeyPress += (_, e) => e.Handled = !char.IsControl(e.KeyChar) && !char.IsAsciiDigit(e.KeyChar);
+        }
+    }
+
+    // As VB6, only the invoice type can be filled in until one is chosen.
+    private void EnableFields(NfeRow? type)
+    {
+        var chosen = type is not null;
+        foreach (var control in new Control[] { txtObs, dtpEmissao, txtPedido, btoPesqPedido })
+        {
+            control.Enabled = chosen;
+        }
+
+        txtNumNota.Enabled = chosen && !NumberIsAutomatic();
+        dtpSaida.Enabled = type?["ImprDataSaida"] == "1";
+        txtrefNFe.Enabled = type?["ChaveAcessoRef"] == "1";
+    }
+
+    private bool NumberIsAutomatic() =>
+        _issue.Config()?["BloqueionNFManual"] is { } locked && locked is not ("" or "0");
+
+    private void Reset()
+    {
+        _typeId = 0;
+        foreach (var box in new[] { txtTpNF, txtNumNota, txtObs, txtrefNFe, txtPedido, txtMsg })
+        {
+            box.Clear();
+        }
+
+        lblTipoNF.Text = "";
+        dtpEmissao.Value = dtpSaida.Value = DateTime.Today;
+        ForgetPreSale();
+        EnableFields(null);
+    }
 
     private void Forget()
     {
         _draft = null;
-        _store.Enabled = false;
+        _send.Enabled = false;
     }
 
-    private void TypeChosen()
+    private void ForgetPreSale()
     {
-        if (_issue.InvoiceType(TypeId) is not { } type)
+        _preSaleId = 0;
+        lblNome.Text = lblEmissao.Text = lblValor.Text = "";
+        Forget();
+    }
+
+    private void SearchType()
+    {
+        using var search = new SearchForm((column, text, mode) => Admin.RowForm.Find(
+            _issue.InvoiceTypes().Select(t => (IReadOnlyDictionary<string, string>)new Dictionary<string, string>
+            {
+                ["Id"] = t.Id.ToString(CultureInfo.InvariantCulture),
+                ["Descricao"] = t.Text,
+            }),
+            ["Id", "Descricao"], column, text, mode));
+        if (search.ShowDialog(this) == DialogResult.OK)
+        {
+            ChooseType(search.SelectedId);
+        }
+    }
+
+    private void ChooseType(int id)
+    {
+        txtMsg.Clear();
+        if (_issue.InvoiceType(id) is not { } type)
+        {
+            Reset();
+            Messages.Info("Nenhum Registro encontrado.");
+            return;
+        }
+
+        ForgetPreSale();
+        _typeId = id;
+        txtTpNF.Text = id.ToString(CultureInfo.InvariantCulture);
+        lblTipoNF.Text = type["Descricao"];
+        EnableFields(type);
+        ShowNextNumber(type);
+        txtObs.Text = type["ImprCampoObs"] == "0" ? "" : type["Obs"].Trim();
+        txtPedido.Focus();
+    }
+
+    private void ShowNextNumber(NfeRow type)
+    {
+        txtNumNota.Text = _issue.NextNumber(type).ToString(CultureInfo.InvariantCulture);
+        PadNumber();
+    }
+
+    private void PadNumber()
+    {
+        var number = txtNumNota.Text.Trim();
+        if (number != "")
+        {
+            txtNumNota.Text = number.PadLeft(9, '0');
+        }
+    }
+
+    private void SearchPreSale()
+    {
+        using var search = new SearchForm(_services.PreSales.Search);
+        if (search.ShowDialog(this) == DialogResult.OK)
+        {
+            LoadPreSale(search.SelectedId);
+            txtPedido.Focus();
+        }
+    }
+
+    // Enter loads the pre-sale and checks it. On the one already shown it only checks, so typed notes are kept.
+    private void EnterPreSale()
+    {
+        txtMsg.Clear();
+        if (!int.TryParse(txtPedido.Text, out var id) || id == 0)
         {
             return;
         }
 
-        _number.Text = _issue.NextNumber(type).ToString(CultureInfo.InvariantCulture);
-        _leaves.Enabled = type["ImprDataSaida"] == "1";
-        _reference.Enabled = type["ChaveAcessoRef"] == "1";
-        PreSaleChosen();
+        if (id == _preSaleId || LoadPreSale(id))
+        {
+            Check();
+        }
     }
 
-    private void PreSaleChosen()
+    private bool LoadPreSale(int id)
     {
-        _recipient.Text = "";
-        if (TypeId == 0 || PreSaleId == 0)
-        {
-            return;
-        }
-
-        if (_issue.PreSale(PreSaleId) is not { } sale || _issue.InvoiceType(TypeId) is not { } type)
+        txtMsg.Clear();
+        ForgetPreSale();
+        if (_issue.PreSale(id) is not { } sale || _issue.InvoiceType(_typeId) is not { } type)
         {
             Messages.Info("Nenhum registro encontrado!");
-            return;
+            return false;
         }
 
-        var total = decimal.TryParse(sale["VlTotalPV"], NumberStyles.Float, CultureInfo.InvariantCulture, out var value) ? value : 0;
-        _recipient.Text = $"{sale["Cliente"]}  -  R$ {total:#,##0.00}";
-        var customer = int.TryParse(sale["IdCliente"], out var id) ? _issue.Customer(id) : null;
-        _notes.Text = NfeIssueRules.ProposedNotes(sale, type, customer ?? new NfeRow(new Dictionary<string, string?>()));
+        txtPedido.Text = id.ToString(CultureInfo.InvariantCulture);
+        _preSaleId = id;
+        var total = decimal.TryParse(sale["VlTotalPV"], NumberStyles.Float, CultureInfo.InvariantCulture, out var value)
+            ? value : 0;
+        var recipient = _issue.Config()?["Ambiente"] == "2"
+            ? "NF-E EMITIDA EM AMBIENTE DE HOMOLOGACAO - SEM VALOR FISCAL"
+            : sale["Cliente"];
+        var issued = DateTime.TryParse(sale["Emissao"], CultureInfo.InvariantCulture, out var day)
+            ? day.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture)
+            : sale["Emissao"];
+        lblNome.Text = "Dest.: " + recipient;
+        lblEmissao.Text = "Emissão: " + issued;
+        lblValor.Text = "Valor Total: R$ " + total.ToString("#,##0.00", CultureInfo.GetCultureInfo("pt-BR"));
+        var customer = int.TryParse(sale["IdCliente"], out var buyer) ? _issue.Customer(buyer) : null;
+        txtObs.Text = NfeIssueRules.ProposedNotes(sale, type, customer ?? new NfeRow(new Dictionary<string, string?>()));
+        return true;
     }
 
-    private bool Check(bool report)
+    // VB6 F3 on the reference key: pick one of the stored invoices.
+    private void SearchReference()
     {
-        _messages.Clear();
+        var keys = new Dictionary<int, string>();
+        List<IReadOnlyDictionary<string, string>>? rows = null;
+        using var search = new SearchForm((column, text, mode) =>
+        {
+            rows ??= [.. _services.Invoices
+                .List(new NfeListFilter(
+                    NfeListBy.IssueDate, new DateOnly(2000, 1, 1), DateOnly.FromDateTime(DateTime.Today), "", "", "",
+                    false))
+                .Select(invoice =>
+                {
+                    keys[invoice.Id] = invoice.AccessKey;
+                    return new Dictionary<string, string>
+                    {
+                        ["Id"] = invoice.Id.ToString(CultureInfo.InvariantCulture),
+                        ["Numero"] = invoice.Number,
+                        ["Destinatario"] = invoice.Recipient,
+                        ["Chave"] = invoice.AccessKey,
+                    };
+                })];
+            return Admin.RowForm.Find(rows, ["Id", "Numero", "Destinatario", "Chave"], column, text, mode);
+        });
+        if (search.ShowDialog(this) == DialogResult.OK && keys.TryGetValue(search.SelectedId, out var key))
+        {
+            txtrefNFe.Text = key;
+        }
+    }
+
+    private void Check()
+    {
         Forget();
         if (!_permissions.Create)
         {
             Messages.Error("Acesso NEGADO!");
-            return false;
+            return;
         }
 
-        if (TypeId == 0 || PreSaleId == 0 || !int.TryParse(_number.Text, out var number) || number == 0)
+        if (NumberIsAutomatic() && _issue.InvoiceType(_typeId) is { } type)
         {
-            Messages.Info("Informe o tipo de nota, a pré-venda e o número da nota.");
-            return false;
+            ShowNextNumber(type);
+        }
+
+        if (!int.TryParse(txtNumNota.Text, out var number) || number == 0)
+        {
+            Messages.Info("Informe o número da nota.");
+            return;
         }
 
         try
         {
-            var source = _issue.Source(PreSaleId, TypeId);
-            if (source.Config["EmissaoNFesPV"] != "1" && _issue.IsAlreadyInvoiced(PreSaleId))
+            var source = _issue.Source(_preSaleId, _typeId);
+            if (source.Config["EmissaoNFesPV"] != "1" && _issue.IsAlreadyInvoiced(_preSaleId))
             {
                 throw new IssueException("Pré-venda já possui Nota Fiscal vinculada.");
             }
 
             var request = new IssueRequest(
-                DateOnly.FromDateTime(_issued.Value), DateOnly.FromDateTime(_leaves.Value), DateTime.Now, number,
-                _notes.Text, _reference.Text);
+                DateOnly.FromDateTime(dtpEmissao.Value), DateOnly.FromDateTime(dtpSaida.Value), DateTime.Now, number,
+                txtObs.Text, txtrefNFe.Text);
             var draft = NfeIssueRules.Build(source, request, new Questions(this));
             if (_issue.NumberExists(source.InvoiceType["Serie"], draft.Number))
             {
@@ -168,18 +397,13 @@ internal sealed class NfeIssueForm : Form
 
             (_draft, _source) = (draft, source);
             Report(draft);
-            _store.Enabled = true;
-            return true;
+            _send.Enabled = true;
         }
         catch (IssueException problem)
         {
-            _messages.Text = problem.Message + Environment.NewLine + "<<<<<< NF-e NÃO AUTORIZADA >>>>>>";
-            if (report)
-            {
-                Messages.Info(problem.Message);
-            }
-
-            return false;
+            txtMsg.Text = problem.Message + Environment.NewLine +
+                "<<<<<<<<<<<<<<< NF-e NÃO AUTORIZADA >>>>>>>>>>>>>>>";
+            Messages.Info(problem.Message);
         }
     }
 
@@ -197,12 +421,16 @@ internal sealed class NfeIssueForm : Form
             $"Desconto     : {draft["total_vDesc"],12}   TOTAL    : {draft["total_vNF"],12}",
             "Parcelas     : " + string.Join("; ", draft.Charges.Select(c => $"{c.DueDate:dd/MM/yyyy} R$ {c.Value}")),
             "",
-            "################### Conferida. Use Gravar NF-e. ###################",
+            "###################  NF-e AUTORIZADA  ###################",
         };
-        _messages.Lines = [.. lines];
+        txtMsg.Lines = [.. lines];
+
+        // Show the verdict, which is the last line.
+        txtMsg.SelectionStart = txtMsg.TextLength;
+        txtMsg.ScrollToCaret();
     }
 
-    private void Store()
+    private void Send()
     {
         if (_draft is not { } draft || _source is not { } source)
         {
@@ -225,18 +453,36 @@ internal sealed class NfeIssueForm : Form
             return;
         }
 
-        _store.Enabled = false;
-        _draft = null;
-        if (_invoices.Load(draft.AccessKey) is { } document)
+        Forget();
+        if (_services.Invoices.Load(draft.AccessKey) is { } document)
         {
             Messages.Info($"NF-e {draft.Number} gravada. Escolha onde salvar o arquivo TXT.");
             NfeExport.Save(this, document);
         }
 
-        _preSale.Clear();
-        _recipient.Text = "";
-        _notes.Clear();
-        TypeChosen();
+        Reset();
+        txtTpNF.Focus();
+    }
+
+    private void ViewPreSale()
+    {
+        if (int.TryParse(txtPedido.Text, out var id) && _services.PreSales.Find(id) is { } preSale)
+        {
+            new PreSalePrinter(_services, preSale, true).Preview(this);
+        }
+    }
+
+    private void EditPreSale()
+    {
+        if (_preSaleId == 0)
+        {
+            Messages.Info("Selecione uma Pré-venda!");
+            return;
+        }
+
+        var screen = new PreSaleForm(_services, _preSaleId) { MdiParent = MdiParent };
+        Reset();
+        screen.Show();
     }
 
     private sealed class Questions(IWin32Window owner) : IIssueQuestions

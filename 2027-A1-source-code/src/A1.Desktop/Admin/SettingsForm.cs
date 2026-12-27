@@ -9,7 +9,8 @@ internal sealed partial class SettingsForm : RowForm
     public SettingsForm(Services services) : base(services, "configuracoes")
     {
         InitializeComponent();
-        StretchTabs(sstConfig, sstGeralConfig, sstNFe, sstNFeUnimaker);
+        // Only the two main tabs fill the width, as on VB6.
+        StretchTabs(sstConfig);
         MapFields((cboDeposito, "EstoqueDepositoPadrao"));
         txtMailSenha.UseSystemPasswordChar = true;
         DigitsOnly(txtcDecMoeda, txtcDecQtd, txtMailSMTPPorta, txtNFePrazoCancelamento, txtDiasXMLTemp);
@@ -17,6 +18,7 @@ internal sealed partial class SettingsForm : RowForm
         ConfigureCombos();
         ConfigureButtons();
         AddToolbarButton("maintenance", "Manutenção da Tabela", Messages.NotMigrated);
+        HideRecordButtons();
         Initialise(services.Permissions.For("formConfiguracoes"));
     }
 

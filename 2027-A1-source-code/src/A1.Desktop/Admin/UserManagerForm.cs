@@ -35,7 +35,7 @@ internal sealed partial class UserManagerForm : Form
     private int _groupId;
     private bool _checking;
 
-    public UserManagerForm(Services services, bool groups = false)
+    public UserManagerForm(Services services)
     {
         _services = services;
         _permissions = services.Permissions.For("formUsuGerenciador");
@@ -48,10 +48,9 @@ internal sealed partial class UserManagerForm : Form
         InitializeComponent();
         RowForm.StretchTabs(sstGerenciador);
         BuildToolbar();
-        ConfigureGrid(msfgUsuarios, ("ID", 40), ("Nome", 160), ("Login", 85));
-        ConfigureGrid(msfgGrupos, ("ID", 40), ("Nome", 120), ("Descrição", 145));
+        ConfigureGrid(msfgUsuarios, ("id", 40), ("Nome", 160), ("Login", 85));
+        ConfigureGrid(msfgGrupos, ("id", 40), ("Nome do grupo", 120), ("Descrição", 145));
         ConfigureControls();
-        sstGerenciador.SelectedIndex = groups ? 1 : 0;
         SetEditing(Editing.Nothing);
     }
 

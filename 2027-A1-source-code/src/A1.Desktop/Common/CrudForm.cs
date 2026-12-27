@@ -75,6 +75,13 @@ internal class CrudForm : Form
         button.Enabled = !IsEditing;
     }
 
+    /// <summary>For a screen with a single record: there is nothing to add, delete or look for.</summary>
+    protected void HideRecordButtons()
+    {
+        _new.Visible = _delete.Visible = _search.Visible = false;
+        _toolbar.Items[_toolbar.Items.IndexOf(_search) + 1].Visible = false;
+    }
+
     protected virtual void OnNew() { }
     protected virtual void OnEdit() { }
     protected virtual void OnDelete() { }

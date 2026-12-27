@@ -186,10 +186,14 @@ internal sealed partial class InvoiceTypeForm : RowForm
         msfgCFOP.MultiSelect = false;
         msfgCFOP.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
         msfgCFOP.BackgroundColor = SystemColors.Window;
-        msfgCFOP.RowHeadersWidth = 24;
-        foreach (var (title, width) in new[] { ("Situação", 105), ("Cod. CST", 102), ("CFOP", 45), ("ICMS", 40), ("ICMS-ST", 55) })
+        msfgCFOP.RowHeadersVisible = false;
+        msfgCFOP.ColumnHeadersDefaultCellStyle.WrapMode = DataGridViewTriState.False;
+        foreach (var (title, width) in new[] { // VB6 has the ID column and leaves it empty.
+            ("ID", 28), ("Situação", 96), ("CST", 54), ("CFOP", 42), ("Calc. ICMS", 66), ("Calc. ICMS-ST", 84) })
         {
-            msfgCFOP.Columns[msfgCFOP.Columns.Add(title, title)].Width = width;
+            var column = msfgCFOP.Columns[msfgCFOP.Columns.Add(title, title)];
+            column.Width = width;
+            column.SortMode = DataGridViewColumnSortMode.NotSortable;
         }
 
         // The line on the editor below the table; null while adding a new one.
@@ -248,6 +252,7 @@ internal sealed partial class InvoiceTypeForm : RowForm
         var row = msfgCFOP.Rows[index];
         row.Tag = line;
         row.SetValues(
+            "",
             line.Situacao == "0" ? "0 - Dentro do Estado" : "1 - Fora do Estado",
             IcmsCodes().FirstOrDefault(c => Same(c.Code, line.CST))?.Text ?? line.CST,
             line.CFOP, line.ICMS == "1" ? "SIM" : "NÃO", line.ICMSST == "1" ? "SIM" : "NÃO");

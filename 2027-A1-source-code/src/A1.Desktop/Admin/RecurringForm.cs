@@ -34,6 +34,13 @@ internal sealed partial class RecurringForm : RowForm
         // Two lines, as VB6 wraps it.
         chkAntSabDom.AutoSize = false;
         chkAntSabDom.Size = new Size(108, 30);
+        // VB6 picks only the month and the year.
+        foreach (var month in new[] { dtpvInicial, dtpvFinal })
+        {
+            month.Format = DateTimePickerFormat.Custom;
+            month.CustomFormat = "MM/yyyy";
+        }
+
         Unmap([txtID, .. _months]);
         DigitsOnly(txtID, txtDoc, txtDia);
         ConfigureCombos();

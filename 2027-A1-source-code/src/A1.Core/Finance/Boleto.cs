@@ -143,7 +143,7 @@ public static class BoletoRules
         return widths;
     }
 
-    /// <summary>The registration request read by BBConnectAPI, with the fields VB6 sends.</summary>
+    /// <summary>The registration request sent to Banco do Brasil, with the fields VB6 sends.</summary>
     public static string RegistrationJson(BoletoData data, BoletoCodes codes)
     {
         static string Day(DateOnly date) => date.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture);

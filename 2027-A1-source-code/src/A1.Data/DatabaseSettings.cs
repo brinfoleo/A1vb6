@@ -1,4 +1,3 @@
-using System.Text;
 using MySqlConnector;
 
 namespace A1.Data;
@@ -6,19 +5,10 @@ namespace A1.Data;
 /// <summary>Connection settings read from the A1.cfg file the VB6 application already uses.</summary>
 public sealed record DatabaseSettings(string Server, uint Port, string Database, string User, string Password)
 {
-    public static DatabaseSettings Load(string path)
-    {
-        Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
-        return Parse(File.ReadAllLines(path, Encoding.GetEncoding(1252)));
-    }
+    public static DatabaseSettings Load(string path) => Parse(ConfigFile.Load(path));
 
-    public static DatabaseSettings Parse(IEnumerable<string> lines)
+    public static DatabaseSettings Parse(IReadOnlyDictionary<string, string> values)
     {
-        var values = lines
-            .Where(line => !line.StartsWith('#') && line.Contains('='))
-            .Select(line => line.Split('=', 2))
-            .ToDictionary(pair => pair[0].Trim(), pair => pair[1].Trim(), StringComparer.OrdinalIgnoreCase);
-
         string Required(string key) => values.TryGetValue(key, out var value)
             ? value
             : throw new InvalidDataException($"A chave \"{key}\" não existe no arquivo de configuração.");

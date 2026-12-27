@@ -1,5 +1,6 @@
 using System.Globalization;
 using A1.Core.Common;
+using A1.Core.Finance;
 using A1.Data;
 using A1.Desktop.Common;
 using A1.Desktop.Login;
@@ -26,7 +27,9 @@ internal static class Program
         {
             var path = args.FirstOrDefault(a => a.StartsWith("--cfg=", StringComparison.Ordinal))?[6..]
                 ?? Path.Combine(AppContext.BaseDirectory, "A1.cfg");
-            var database = new Database(DatabaseSettings.Load(path))
+            var config = ConfigFile.Load(path);
+            var bank = BancoDoBrasilSettings.From(config);
+            var database = new Database(DatabaseSettings.Parse(config))
             {
                 Problem = (message, error) => Log.Error(message, error),
             };
@@ -48,7 +51,7 @@ internal static class Program
             }
 
             var session = new Session(login.CompanyId, user.Id);
-            var main = new MainForm(new Services(database, session));
+            var main = new MainForm(new Services(database, session, bank));
             Log.SetUser(session, () => main.ActiveMdiChild?.Name ?? "");
             Log.Info("Signed in");
             Application.Run(main);

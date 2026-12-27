@@ -15,6 +15,7 @@ internal sealed class TitleListForm : Form
     private readonly ITitleRepository _titles;
     private readonly Permissions _permissions;
     private readonly IBoletoRepository _boletos;
+    private readonly BancoDoBrasilSettings? _bank;
 
     private readonly ComboBox _date = new() { Location = new Point(8, 8), Width = 100, DropDownStyle = ComboBoxStyle.DropDownList };
     private readonly DateTimePicker _from = new() { Location = new Point(114, 8), Width = 100, Format = DateTimePickerFormat.Short };
@@ -37,6 +38,7 @@ internal sealed class TitleListForm : Form
     {
         _titles = services.Titles;
         _boletos = services.Boletos;
+        _bank = services.Bank;
         _permissions = services.Permissions.For("formFinanceiroContasPRCadastro");
         Text = "Gerenciador Financeiro";
         Font = new Font("Microsoft Sans Serif", 8.25F);
@@ -291,34 +293,41 @@ internal sealed class TitleListForm : Form
             throw new IssueException("Fatura não pode ser registrada! Somente faturas do Banco do Brasil.");
         }
 
-        var program = Path.Combine(AppContext.BaseDirectory, "bbCobranca", "BBConnectAPI.exe");
-        if (!File.Exists(program))
+        if (_bank is null)
         {
-            throw new IssueException($"Programa de registro não encontrado:\n{program}");
+            throw new IssueException(
+                "Registro no Banco do Brasil não configurado.\nPreencha as chaves BB_ no arquivo A1.cfg.");
         }
 
-        if (!Messages.Confirm($"Confirma registrar o boleto {data.Number} no Banco do Brasil?"))
+        var target = _bank.Endpoint.Host.Contains(".hm.") ? "HOMOLOGAÇÃO (teste)" : "PRODUÇÃO";
+        if (!Messages.Confirm($"Confirma registrar o boleto {data.Number} no Banco do Brasil?\nAmbiente: {target}"))
         {
             return;
         }
 
         var codes = BoletoRules.Codes(data);
         _boletos.SaveCodes(data.TitleId, codes);
-        var request = Path.Combine(AppContext.BaseDirectory, "bbCobranca", "boleto.txt");
-        File.WriteAllText(request, BoletoRules.RegistrationJson(data, codes), new System.Text.UTF8Encoding(false));
-        var start = new System.Diagnostics.ProcessStartInfo(program) { UseShellExecute = false };
-        start.ArgumentList.Add("-i");
-        start.ArgumentList.Add(request);
-        using (var process = System.Diagnostics.Process.Start(start))
+        var json = BoletoRules.RegistrationJson(data, codes);
+        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(60) };
+        var client = new BancoDoBrasilClient(http, _bank);
+        Cursor.Current = Cursors.WaitCursor;
+        try
         {
-            process?.WaitForExit(120_000);
+            Task.Run(() => client.RegisterAsync(json)).GetAwaiter().GetResult();
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
+        {
+            throw new IssueException(
+                $"Sem resposta do banco: {e.Message}\nConfira no banco se o boleto foi registrado antes de repetir.");
+        }
+        finally
+        {
+            Cursor.Current = Cursors.Default;
         }
 
-        if (Messages.Confirm("Confirma marcar esta cobrança como registrada junto ao banco?"))
-        {
-            _boletos.MarkRegistered(data.TitleId);
-            Reload();
-        }
+        _boletos.MarkRegistered(data.TitleId);
+        Messages.Info($"Boleto {data.Number} registrado no Banco do Brasil.");
+        Reload();
     }
 
     private void PrintList()

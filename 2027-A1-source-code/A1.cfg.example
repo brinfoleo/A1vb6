@@ -1,0 +1,17 @@
+# Copy this file to A1.cfg, next to A1.exe, and fill it in. A1.cfg holds passwords: never commit it.
+
+# MySQL database (the same keys the VB6 application reads)
+IP=192.0.2.10
+PORT=3306
+nmDatabase=a1_database
+USU=user
+Senha=password
+
+# Banco do Brasil "Cobrancas" API, used by "Registrar BB". Leave empty if you do not register boletos.
+# Homologation (test) addresses; production uses https://api.bb.com.br/cobrancas/v2/ and
+# https://oauth.bb.com.br/oauth/token
+BB_CLIENT_ID=
+BB_CLIENT_SECRET=
+BB_APP_KEY=
+BB_ENDPOINT=https://api.hm.bb.com.br/cobrancas/v2/
+BB_TOKEN_ENDPOINT=https://oauth.sandbox.bb.com.br/oauth/token

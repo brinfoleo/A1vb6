@@ -72,8 +72,9 @@ request.
   final consumers, referenced invoices, a different delivery address, a vehicle plate.
 - "Gerar TXT" writes only where you choose. Putting the file in the UniNFe folder sends it to SEFAZ.
 - Signing in creates this month's recurring titles, as VB6 does.
-- "Registrar BB" needs `bbCobranca\BBConnectAPI.exe` next to `A1.exe` (the VB6 program). It asks for
-  confirmation; it has never been run from here.
+- "Registrar BB" talks to the Banco do Brasil API directly, with the `BB_` keys of `A1.cfg`; it says whether it
+  is pointing at homologation or production before sending. It has been tested only against a fake bank: try
+  one boleto in homologation first.
 - Test one Bradesco slip with the bank. The VB6 Bradesco code was broken, so it was written from the
   FEBRABAN layout.
 
@@ -85,7 +86,8 @@ fc.exe vb6.txt net.txt
 
 1. Install the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) (Windows 10 or later).
 2. Copy the `publish` folder to the station.
-3. Copy the `A1.cfg` used by the VB6 application next to `A1.exe`.
+3. Copy the `A1.cfg` used by the VB6 application next to `A1.exe` (or start from
+   [`A1.cfg.example`](A1.cfg.example)); add the `BB_` keys to register boletos.
 4. Run `A1.exe` and sign in with the same login as in the VB6 application.
 
 Another configuration file can be given with `A1.exe --cfg=C:\path\to\A1.cfg`.

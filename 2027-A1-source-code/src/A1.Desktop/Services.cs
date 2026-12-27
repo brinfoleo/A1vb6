@@ -12,8 +12,9 @@ using A1.Data;
 namespace A1.Desktop;
 
 /// <summary>The objects the screens depend on, built in one place.</summary>
-internal sealed class Services(Database database, Session session)
+internal sealed class Services(Database database, Session session, A1.Core.Finance.BancoDoBrasilSettings? bank)
 {
+    public A1.Core.Finance.BancoDoBrasilSettings? Bank { get; } = bank;
     public IPreSaleRepository PreSales { get; } = new PreSaleRepository(database, session);
     public INfeIssueRepository Issue { get; } = new NfeIssueRepository(database, session);
     public INfeEventRepository InvoiceEvents { get; } = new NfeEventRepository(database, session);

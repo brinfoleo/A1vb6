@@ -9,7 +9,6 @@ namespace A1.Desktop.Finance;
 /// <summary>The financial manager, laid out as the VB6 formFinanceiroContasPR.</summary>
 internal sealed partial class TitleListForm : Form
 {
-    private const int Limit = 2000;
     private const int ValueColumn = 6;
     private const int CalculationColumn = 8;
     private static readonly CultureInfo Brazil = CultureInfo.GetCultureInfo("pt-BR");
@@ -219,8 +218,9 @@ internal sealed partial class TitleListForm : Form
 
     private void Reload()
     {
-        var found = _services.Titles.Search(_filter, Limit);
-        if (found.Count >= 500 && !Messages.Confirm(
+        // All of them, as VB6: the totals must cover everything the filter matches.
+        var found = _services.Titles.Search(_filter, int.MaxValue);
+        if (found.Count > 500 && !Messages.Confirm(
             "Esta consulta gerou mais de 500 registros. Deseja realmente visualizar?"))
         {
             return;

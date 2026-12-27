@@ -41,6 +41,8 @@ internal sealed partial class TitleForm : RecordForm
         lblContas.TextAlign = ContentAlignment.MiddleCenter;
         txtVlCobrado.ReadOnly = true;
         cboNome.DropDownStyle = ComboBoxStyle.DropDown;
+        // Without this, Text keeps returning the chosen party after another name is typed over it.
+        cboNome.FormattingEnabled = true;
         foreach (var combo in new[]
         {
             cboCadastro, cboNome, cboConta, cboContaQuitacao, cboCentroCustos, cboDocumento, cboPlanoContas, cboBanco,
@@ -142,13 +144,22 @@ internal sealed partial class TitleForm : RecordForm
         })];
     }
 
-    private static void Keep(ComboBox combo, IEnumerable<LookupItem> items)
+    // Selecting the same choice again must not count as the user choosing it.
+    private void Keep(ComboBox combo, IEnumerable<LookupItem> items)
     {
         var chosen = Grids.Id(combo);
         var loaded = items.ToList();
-        combo.Items.Clear();
-        combo.Items.AddRange([.. loaded]);
-        Grids.Select(combo, chosen);
+        _loading = true;
+        try
+        {
+            combo.Items.Clear();
+            combo.Items.AddRange([.. loaded]);
+            Grids.Select(combo, chosen);
+        }
+        finally
+        {
+            _loading = false;
+        }
     }
 
     private static void Put(ComboBox combo, IEnumerable<LookupItem> items, int id)
@@ -466,7 +477,9 @@ internal sealed partial class TitleForm : RecordForm
                 Number = txtNumDuplicata.Text,
                 Value = Number(txtVlDuplicata),
                 PartyTable = table,
-                PartyId = table == "" ? 0 : (cboNome.SelectedItem as LookupItem)?.Id ?? 0,
+                // A name typed over the chosen one is no longer linked to its record.
+                PartyId = table != "" && cboNome.SelectedItem is LookupItem party && party.Text == cboNome.Text
+                    ? party.Id : 0,
                 PartyName = cboNome.Text,
                 PartyTaxId = txtDoc.Text,
                 AccountId = Grids.Id(cboConta),

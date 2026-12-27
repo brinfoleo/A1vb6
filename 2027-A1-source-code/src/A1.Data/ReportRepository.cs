@@ -12,26 +12,40 @@ public sealed class ReportRepository(Database database, Session session) : IRepo
 
     private (string, object?) Company => ("@company", session.CompanyId);
 
-    public Report Customers(string namePrefix)
+    public Report Customers(string namePrefix, int seller = 0, string state = "")
     {
         var rows = Query(
-            "SELECT * FROM clientes WHERE Id_Empresa = @company AND xNome LIKE @name ORDER BY xNome",
-            ("@name", namePrefix.Trim() + "%"));
+            "SELECT * FROM clientes WHERE Id_Empresa = @company AND xNome LIKE @name" +
+            (seller == 0 ? "" : " AND Vendedor = @seller") + (state == "" ? "" : " AND UF = @state") + " ORDER BY xNome",
+            ("@name", namePrefix.Trim() + "%"), ("@seller", seller), ("@state", state));
         return new Report(
             [new("ID", 50), new("Nome", 250), new("CNPJ/CPF", 110), new("Município", 120), new("UF", 30), new("Telefone", 100), new("E-mail", 160)],
             [.. rows.Select(r => new[] { r["Id"], r["xNome"], r["Doc"], r["xMun"], r["UF"], r["Fone"], r["eMail"] })],
             [$"{rows.Count} cliente(s)"]);
     }
 
-    public Report PreSales(DateOnly from, DateOnly to, string customer)
+    public Report PreSales(
+        DateOnly from, DateOnly to, string customer, InvoiceLink link = InvoiceLink.Any, int firstNumber = 0, int lastNumber = 0)
     {
+        const string invoice =
+            "FROM faturamentonfe n WHERE n.Id_Empresa = p.Id_Empresa AND n.ger_idPV = p.Id";
+        var numbered = firstNumber > 0 || lastNumber > 0;
         var rows = Query(
-            "SELECT * FROM faturamentopv WHERE Id_Empresa = @company AND Emissao BETWEEN @from AND @to " +
-            "AND IFNULL(Cliente,'') LIKE @name ORDER BY Emissao, Id",
-            ("@from", Iso(from)), ("@to", Iso(to)), ("@name", "%" + customer.Trim() + "%"));
+            $"SELECT p.*, (SELECT MAX(CAST(n.ide_nNF AS UNSIGNED)) {invoice}) AS NF FROM faturamentopv p " +
+            "WHERE p.Id_Empresa = @company AND IFNULL(p.Cliente,'') LIKE @name AND " +
+            (numbered ? "p.Id BETWEEN @first AND @last" : "p.Emissao BETWEEN @from AND @to") +
+            link switch
+            {
+                InvoiceLink.Invoiced => $" AND EXISTS (SELECT 1 {invoice})",
+                InvoiceLink.NotInvoiced => $" AND NOT EXISTS (SELECT 1 {invoice})",
+                _ => "",
+            } +
+            " ORDER BY p.Emissao, p.Id",
+            ("@from", Iso(from)), ("@to", Iso(to)), ("@name", "%" + customer.Trim() + "%"),
+            ("@first", firstNumber), ("@last", lastNumber == 0 ? int.MaxValue : lastNumber));
         return new Report(
-            [new("PV", 60), new("Emissão", 75), new("Cliente", 330), new("Itens", 40), new("Mercadoria", 100, true), new("Total", 100, true)],
-            [.. rows.Select(r => new[] { r["Id"], Day(r["Emissao"]), r["Cliente"], r["Itens"], Money(r["VlMercadoria"]), Money(r["VlTotalPV"]) })],
+            [new("PV", 60), new("Emissão", 75), new("Cliente", 300), new("NF", 60), new("Itens", 40), new("Mercadoria", 100, true), new("Total", 100, true)],
+            [.. rows.Select(r => new[] { r["Id"], Day(r["Emissao"]), r["Cliente"], r["NF"], r["Itens"], Money(r["VlMercadoria"]), Money(r["VlTotalPV"]) })],
             [$"{rows.Count} pré-venda(s)    Total: R$ {Sum(rows, "VlTotalPV")}"]);
     }
 

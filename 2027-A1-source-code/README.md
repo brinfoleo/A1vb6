@@ -39,6 +39,9 @@ screen: **nobody has yet used these screens by hand**, apart from the first regi
 | Products and simple registers | Stock, finance, tax and payroll tables | Save and delete |
 | Pre-sale | Issue, taxes, instalments, printing | Figures compared on 150 records; save and delete |
 | Pre-sale manager | VB6 "Gerenciador de Clientes": the customers of a seller with pre-sales, overdue titles, contacts, invoices and invoiced products | Screen driven with in-memory data; queries not run against MySQL |
+| Invoicing and stock analyses | The 13 reports of VB6 "Faturamento - Analise" and the 6 of "Estoque - Analise", on screen with printing and CSV export | Sums covered by tests; queries not run against MySQL |
+| Start-up | Splash, maintenance lock, computer date and certificate warnings, toolbars per user, connected stations; "Usuários Conectados" screen | Screens driven with in-memory data; queries not run against MySQL |
+| Backup | Dump, restore and repair; `A1.exe backup` and `A1.exe reparar` | **Never run against MySQL**: restore a backup into a test database before relying on it |
 | NF-e issue | Laid out as in VB6; from a pre-sale: stock, receivables, UniNFe text | Text file identical to VB6 on 8 invoices; save. The new screen only with in-memory data |
 | NF-e manager | Same layout as VB6: filters, automatic update, details, e-mail history, XML export, DANFE, cancellation protocol, status query, invoice printing, XML by e-mail | Screen driven with in-memory data; printouts drawn to images; e-mail only to a test server on the same machine; queries not run against MySQL |
 | NF-e events | Read returns, cancel, correction letter, void numbers, delete | Database effects; nothing sent to SEFAZ |
@@ -71,12 +74,16 @@ invoices, stock, payroll, commission, time sheet, reports, sign-in and password 
   digital certificate from that screen.
 - Sending anything by email other than the invoice XML (the pre-sale, for instance).
 - E-mail through port 465 (implicit TLS). Port 587 is encrypted; other ports are not.
-- Tax manager, data import and export, company data export, backup, connected users.
+- Tax manager, data import and export, company data export.
 - Pre-sale batch generation; purchase orders (the VB6 table is empty).
+- The "Consultar NFe" screen.
+- The "Kardex" button on the product screen (the Kardex is opened from the Estoque menu).
+- Opening the invoice by double-clicking the history of a customer or supplier.
+- Print buttons of the customer list, the fixed accounts ("Listagem Geral") and the chart of accounts.
 - Product file attachments, the "Financeiro" button on the customer screen.
 - The VB6 report layouts, except the pre-sale quotation/order: other reports and printouts are new and simpler.
 
-The pre-sale manager has no code in VB6. Licensing, contracts, chat, SPED and Sintegra were left out on
+Licensing, contracts, chat, SPED and Sintegra were left out on
 request.
 
 ## Before using it in production
@@ -208,6 +215,15 @@ Finance, stock and payroll:
 - An invoice type needs a model and a series.
 - The income statement, the pre-sale report and manual account entries have no access right of their own in
   VB6; they use those of the finance manager, the pre-sale and the account statement.
+
+- Analysis reports differ from VB6 where it was wrong: purchases by group and subgroup lists the groups (VB6
+  listed the invoices), the balance on the final date of a period comes from the last Kardex movement up to that
+  date (VB6 took the first one from that date on), and the reports only read the current company.
+
+- The VB6 version number kept in `updatesistema` is only read (for the maintenance lock), never written, so that
+  the VB6 stations do not report themselves as outdated. The licence check, disabled in the VB6 code, and the
+  `versao.txt` file are not reproduced.
+- A backup replaces table by table (`DROP TABLE`), not the whole database, and always holds every company.
 
 ## Kept as in VB6, because both applications share the data
 

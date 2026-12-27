@@ -1,4 +1,5 @@
 using A1.Desktop.Carriers;
+using A1.Desktop.Common;
 using A1.Desktop.Customers;
 using A1.Desktop.Products;
 using A1.Desktop.Registers;
@@ -12,6 +13,8 @@ namespace A1.Desktop;
 /// </summary>
 internal sealed class MainForm : Form
 {
+    private ToolStrip _toolbar = null!;
+    private readonly System.Windows.Forms.Timer _heartbeat = new() { Interval = 30_000 };
     private readonly Services _services;
 
     public MainForm(Services services)
@@ -36,8 +39,7 @@ internal sealed class MainForm : Form
         menu.Items.AddRange(
         [
             SubMenu("&Empresa", Screen("Cadastro", s => new A1.Desktop.Admin.CompanyForm(s)), Pending("Exportar Dados")),
-            SubMenu("&Clientes", Screen("Cadastro", s => new CustomerForm(s)), Screen("Listagem", s => new A1.Desktop.Reports.ReportForm(
-                "Clientes - Listagem", s.Permissions.For("formClientes"), false, true, (_, _, name) => s.Reports.Customers(name)))),
+            SubMenu("&Clientes", Screen("Cadastro", s => new CustomerForm(s)), Screen("Listagem", A1.Desktop.Reports.ListingReports.Customers)),
             SubMenu("&Fornecedores", Screen("Cadastro", s => new SupplierForm(s))),
             SubMenu("&Transportadoras", Screen("Cadastro", s => new CarrierForm(s))),
             SubMenu("F&inanceiro",
@@ -62,15 +64,15 @@ internal sealed class MainForm : Form
                     Screen("Movimento", s => new MovementTypeForm(s)),
                     Screen("Unidades de Medidas", s => new UnitOfMeasureForm(s))),
                 Screen("Gerenciador de Estoque", s => new A1.Desktop.Stock.StockManagerForm(s)), Screen("Manutenção", s => new A1.Desktop.Stock.StockMovementForm(s)),
-                Screen("Kardex", s => new A1.Desktop.Stock.KardexForm(s)), Screen("Relatório", s => new A1.Desktop.Stock.StockManagerForm(s)),
+                Screen("Kardex", s => new A1.Desktop.Stock.KardexForm(s)), Screen("Relatório", A1.Desktop.Reports.AnalysisForm.Stock),
                 SubMenu("Ordem de Compras", Pending("Pedido de Compra"), Pending("Relatório"))),
             SubMenu("Fat&uramento",
                 SubMenu("Contrato", Pending("Gerenciador de Contratos")),
                 SubMenu("Pré Venda", preSale, salesDesk,
-                    Pending("Gerar Pré-venda em Lote"), Screen("Relatório", s => new A1.Desktop.Reports.ReportForm(
-                    "Pré-Vendas - Relatório", s.Permissions.For("formFaturamentoPV"), true, true, s.Reports.PreSales))),
+                    Pending("Gerar Pré-venda em Lote"), Screen("Relatório", A1.Desktop.Reports.ListingReports.PreSales)),
                 SubMenu("Nota Fiscal", issue,
                     invoices, events,
+                    Screen("Análise de Faturas/NF-e", A1.Desktop.Reports.AnalysisForm.Invoicing),
                     Screen("Inutilizar Número NF", s => new A1.Desktop.Invoicing.DisableNumbersForm(s)), Screen("Entrada", s => new A1.Desktop.Invoicing.EntryForm(s)),
                     Screen("Relatório", s => new A1.Desktop.Reports.ReportForm(
                         "Notas Fiscais - Relatório", s.Permissions.For("formFaturamentoNFeGerenciador"), true, true, s.Reports.Invoices)), Screen("Tipo de Nota Fiscal", s => new A1.Desktop.Admin.InvoiceTypeForm(s)))),
@@ -89,8 +91,8 @@ internal sealed class MainForm : Form
                     Screen("NCM - Nomenclatura Comum no Mercosul", s => new NcmForm(s)),
                     Screen("CFOPs", s => new CfopForm(s)))),
             SubMenu("&Sistema",
-                Screen("Configurações", s => new A1.Desktop.Admin.SettingsForm(s)), Pending("Usuários Conectados"), Pending("Importar e Exportar Dados"),
-                Pending("Backup"), Screen("Usuário / Grupo de Usuários", s => new A1.Desktop.Admin.UserManagerForm(s))),
+                Screen("Configurações", s => new A1.Desktop.Admin.SettingsForm(s)), Screen("Usuários Conectados", s => new A1.Desktop.Admin.ConnectedUsersForm(s)), Pending("Importar e Exportar Dados"),
+                Screen("Backup", s => new A1.Desktop.Admin.BackupForm(s.Backup, s.Permissions.For("formBackup"))), Screen("Usuário / Grupo de Usuários", s => new A1.Desktop.Admin.UserManagerForm(s))),
         ]);
         MainMenuStrip = menu;
 
@@ -110,6 +112,7 @@ internal sealed class MainForm : Form
             Shortcut("titles", "Contas Pagar / Receber", title.PerformClick),
             Shortcut("batchsettle", "Baixa Automatica", batch.PerformClick),
         ]);
+        _toolbar = toolbar;
         Controls.Add(toolbar);
         Controls.Add(menu);
     }
@@ -132,10 +135,107 @@ internal sealed class MainForm : Form
         return menu;
     }
 
+    // The VB6 window has three toolbars; a user may have some of them turned off ("Usu_Menus").
+    private void ShowToolbars(string menus)
+    {
+        var band = 0;
+        var any = false;
+        foreach (ToolStripItem item in _toolbar.Items)
+        {
+            var visible = band >= menus.Length || menus[band] != '0';
+            if (item is ToolStripSeparator)
+            {
+                item.Visible = any;
+                band++;
+            }
+            else
+            {
+                item.Visible = visible;
+                any |= visible;
+            }
+        }
+    }
+
+    // What the VB6 window does on opening and then every half minute.
+    private void StartStation()
+    {
+        Guard("ler as barras do usuário", () => ShowToolbars(_services.Station.Toolbars()));
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        Guard("conferir a data do computador", () =>
+        {
+            if (_services.Station.DateBeforeLastUse(today) is { } last)
+            {
+                Messages.Info($"A data do seu equipamento pode estar errada (o último uso foi em {last:dd/MM/yyyy}). Favor verificar antes de continuar!");
+            }
+        });
+        Guard("conferir o certificado digital", () =>
+        {
+            if (_services.Station.CertificateExpiry() is { } expiry && expiry.DayNumber - today.DayNumber is var days and <= 10)
+            {
+                Messages.Info(days < 0 ? $"Seu certificado digital expirou em {expiry:dd/MM/yyyy}!" : $"Seu certificado digital expira em {days} dias!");
+            }
+        });
+
+        var station = Environment.MachineName;
+        var address = LocalAddress();
+        Heartbeat(station, address);
+        _heartbeat.Tick += (_, _) => Heartbeat(station, address);
+        _heartbeat.Start();
+        FormClosed += (_, _) =>
+        {
+            _heartbeat.Stop();
+            try
+            {
+                _services.Station.Disconnect(address);
+            }
+            catch (Exception problem)
+            {
+                Log.Error("Disconnect", problem);
+            }
+        };
+    }
+
+    // Runs on a timer, so a lost connection is logged rather than shown every half minute.
+    private void Heartbeat(string station, string address)
+    {
+        try
+        {
+            if (_services.Station.UnderMaintenance())
+            {
+                _heartbeat.Stop();
+                Messages.Info("Sistema temporariamente indisponível para manutenção! O programa será fechado; tente novamente em alguns minutos.");
+                Close();
+                return;
+            }
+
+            _services.Station.KeepConnected(station, address);
+        }
+        catch (Exception problem)
+        {
+            Log.Error("Heartbeat", problem);
+        }
+    }
+
+    private static string LocalAddress() => System.Net.Dns.GetHostAddresses(Environment.MachineName)
+        .FirstOrDefault(a => a.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork)?.ToString() ?? "127.0.0.1";
+
+    private static void Guard(string task, Action action)
+    {
+        try
+        {
+            action();
+        }
+        catch (Exception problem)
+        {
+            Log.Error(task, problem);
+        }
+    }
+
     // As VB6 does at sign-in: creates this month's recurring payables and receivables that are missing.
     protected override void OnShown(EventArgs e)
     {
         base.OnShown(e);
+        StartStation();
         try
         {
             _services.Recurring.Generate(DateOnly.FromDateTime(DateTime.Today));

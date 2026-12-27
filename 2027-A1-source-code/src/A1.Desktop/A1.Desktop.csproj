@@ -10,5 +10,6 @@
   <ItemGroup>
     <ProjectReference Include="..\A1.Data\A1.Data.csproj" />
     <EmbeddedResource Include="Icons\*.ico" LogicalName="%(Filename).ico" />
+    <EmbeddedResource Include="Images\*.jpg" LogicalName="%(Filename).jpg" />
   </ItemGroup>
 </Project>

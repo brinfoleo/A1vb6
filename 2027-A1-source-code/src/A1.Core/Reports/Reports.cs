@@ -5,11 +5,21 @@ public sealed record ReportColumn(string Title, int Width, bool Money = false);
 public sealed record Report(
     IReadOnlyList<ReportColumn> Columns, IReadOnlyList<string[]> Rows, IReadOnlyList<string> Totals);
 
+/// <summary>Whether a pre-sale has an invoice.</summary>
+public enum InvoiceLink
+{
+    Any, Invoiced, NotInvoiced,
+}
+
 public interface IReportRepository
 {
-    Report Customers(string namePrefix);
+    /// <param name="seller">Zero for every seller.</param>
+    /// <param name="state">The UF, or empty for every state.</param>
+    Report Customers(string namePrefix, int seller = 0, string state = "");
 
-    Report PreSales(DateOnly from, DateOnly to, string customer);
+    /// <summary>With a number range the period is not used, as in VB6.</summary>
+    Report PreSales(
+        DateOnly from, DateOnly to, string customer, InvoiceLink link = InvoiceLink.Any, int firstNumber = 0, int lastNumber = 0);
 
     Report Invoices(DateOnly from, DateOnly to, string recipient);
 

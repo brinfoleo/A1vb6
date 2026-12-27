@@ -1,0 +1,5 @@
+# Stored and checked out with Linux line endings.
+* text=auto eol=lf
+*.ico binary
+*.png binary
+*.jpg binary

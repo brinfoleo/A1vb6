@@ -1,0 +1,22 @@
+{
+  "formFinanceiroCentroCustos": "CostCentreForm",
+  "formFinanceiroTipoDocumento": "DocumentTypeForm",
+  "formEstoqueUnidadeMedida": "UnitOfMeasureForm",
+  "formEstoqueFabricante": "ManufacturerForm",
+  "formEstoqueDeposito": "WarehouseForm",
+  "formEstoqueGrupos": "ProductGroupForm",
+  "formEstoqueSubGrupo": "ProductSubgroupForm",
+  "formFinanceiroBancoCadastro": "BankForm",
+  "formRHFuncionarioCargo": "JobTitleForm",
+  "formTributacaoUF": "StateTaxForm",
+  "formtributacaopais": "CountryForm",
+  "formTributacaoMunicipio": "CityForm",
+  "formTributacaoCST": "CstForm",
+  "formTributacaoCFOP": "CfopForm",
+  "formFinanceiroPlanoContas": "ChartOfAccountsForm",
+  "formFinanceiroConta": "BankAccountForm",
+  "formTributacaoNCM": "NcmForm",
+  "formFinanceiroCondicoesPagamento": "PaymentTermsForm",
+  "formEstoqueMovimento": "MovementTypeForm",
+  "formRHFuncionarioCadastro": "EmployeeForm"
+}

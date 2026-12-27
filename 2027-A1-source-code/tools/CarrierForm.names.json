@@ -1,0 +1,22 @@
+{
+  "namespace": "A1.Desktop.Carriers",
+  "class": "CarrierForm",
+  "names": {
+    "Frame2": "identityGroup",
+    "Frame1": "addressGroup",
+    "Frame3": "notesGroup",
+    "cboPessoa": "personTypeCombo",
+    "txtCNPJ": "taxIdTextBox",
+    "txtIE": "stateRegistrationTextBox",
+    "txtxNome": "nameTextBox",
+    "txtFant": "tradeNameTextBox",
+    "txtxEnder": "streetTextBox",
+    "txtBairro": "districtTextBox",
+    "cboUF": "stateCombo",
+    "cboMun": "cityCombo",
+    "txtCEP": "postcodeTextBox",
+    "txtMail": "emailTextBox",
+    "txtFone": "phoneTextBox",
+    "txtObs": "notesTextBox"
+  }
+}

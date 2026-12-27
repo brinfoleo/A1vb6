@@ -1,0 +1,130 @@
+using A1.Desktop.Carriers;
+using A1.Desktop.Customers;
+using A1.Desktop.Products;
+using A1.Desktop.Registers;
+using A1.Desktop.Suppliers;
+
+namespace A1.Desktop;
+
+/// <summary>
+/// The main window, with the menu of the VB6 MDIFormA1. Screens not migrated yet are listed but
+/// disabled, so that users can see what still has to be done in the old application.
+/// </summary>
+internal sealed class MainForm : Form
+{
+    private readonly Services _services;
+
+    public MainForm(Services services)
+    {
+        _services = services;
+        Text = "A1 - Aplicativo de Gestão Empresarial";
+        IsMdiContainer = true;
+        WindowState = FormWindowState.Maximized;
+        Font = new Font("Microsoft Sans Serif", 8.25F);
+
+        var menu = new MenuStrip();
+        menu.Items.AddRange(
+        [
+            SubMenu("&Empresa", Screen("Cadastro", s => new A1.Desktop.Admin.CompanyForm(s)), Pending("Exportar Dados")),
+            SubMenu("&Clientes", Screen("Cadastro", s => new CustomerForm(s)), Screen("Listagem", s => new A1.Desktop.Reports.ReportForm(
+                "Clientes - Listagem", s.Permissions.For("formClientes"), false, true, (_, _, name) => s.Reports.Customers(name)))),
+            SubMenu("&Fornecedores", Screen("Cadastro", s => new SupplierForm(s))),
+            SubMenu("&Transportadoras", Screen("Cadastro", s => new CarrierForm(s))),
+            SubMenu("F&inanceiro",
+                SubMenu("Cadastro",
+                    Screen("Contas a Pagar/Receber", s => new A1.Desktop.Finance.TitleListForm(s)), Screen("Contas a Pagar/Receber Fixas", s => new A1.Desktop.Admin.RecurringForm(s)), new ToolStripSeparator(),
+                    Screen("Condições de Pagamento", s => new PaymentTermsForm(s)),
+                    Screen("Tipo de Documento", s => new DocumentTypeForm(s)),
+                    Screen("Banco", s => new BankForm(s)),
+                    Screen("Conta", s => new BankAccountForm(s)),
+                    Screen("Plano de Contas", s => new ChartOfAccountsForm(s)),
+                    Screen("Centro de Custos", s => new CostCentreForm(s))),
+                Screen("Gerenciador Financeiro", s => new A1.Desktop.Finance.TitleListForm(s)), Screen("Baixa automática de títulos", s => new A1.Desktop.Finance.BatchSettleForm(s)),
+                SubMenu("Livro Caixa", Screen("Lançamento e Extrato de Conta", s => new A1.Desktop.Finance.LedgerForm(s))),
+                Screen("DRE", s => new A1.Desktop.Reports.ReportForm(
+                    "DRE - Demonstrativo por Plano de Contas", s.Permissions.For("formFinanceiroContasPRGerenciador"), true, false, (from, to, _) => s.Reports.IncomeStatement(from, to)))),
+            SubMenu("Est&oque",
+                SubMenu("Cadastro",
+                    Screen("Depósito", s => new WarehouseForm(s)), Screen("Produto", s => new ProductForm(s)), new ToolStripSeparator(),
+                    Screen("Grupo de Produtos", s => new ProductGroupForm(s)),
+                    Screen("Subgrupo", s => new ProductSubgroupForm(s)),
+                    Screen("Fabricante", s => new ManufacturerForm(s)),
+                    Screen("Movimento", s => new MovementTypeForm(s)),
+                    Screen("Unidades de Medidas", s => new UnitOfMeasureForm(s))),
+                Screen("Gerenciador de Estoque", s => new A1.Desktop.Stock.StockManagerForm(s)), Screen("Manutenção", s => new A1.Desktop.Stock.StockMovementForm(s)),
+                Screen("Kardex", s => new A1.Desktop.Stock.KardexForm(s)), Screen("Relatório", s => new A1.Desktop.Stock.StockManagerForm(s)),
+                SubMenu("Ordem de Compras", Pending("Pedido de Compra"), Pending("Relatório"))),
+            SubMenu("Fat&uramento",
+                SubMenu("Contrato", Pending("Gerenciador de Contratos")),
+                SubMenu("Pré Venda", Screen("Emissão", s => new A1.Desktop.Sales.PreSaleForm(s)), Pending("Gerenciador de Pré-Venda"),
+                    Pending("Gerar Pré-venda em Lote"), Screen("Relatório", s => new A1.Desktop.Reports.ReportForm(
+                    "Pré-Vendas - Relatório", s.Permissions.For("formFaturamentoPV"), true, true, s.Reports.PreSales))),
+                SubMenu("Nota Fiscal", Screen("Emitir NF-e", s => new A1.Desktop.Invoicing.NfeIssueForm(s)),
+                    Screen("Gerenciador de NF-e", s => new A1.Desktop.Invoicing.NfeListForm(s)), Screen("Carta de Correção / Cancelar NF-e", s => new A1.Desktop.Invoicing.NfeListForm(s)),
+                    Screen("Inutilizar Número NF", s => new A1.Desktop.Invoicing.DisableNumbersForm(s)), Screen("Entrada", s => new A1.Desktop.Invoicing.EntryForm(s)),
+                    Screen("Relatório", s => new A1.Desktop.Reports.ReportForm(
+                        "Notas Fiscais - Relatório", s.Permissions.For("formFaturamentoNFeGerenciador"), true, true, s.Reports.Invoices)), Screen("Tipo de Nota Fiscal", s => new A1.Desktop.Admin.InvoiceTypeForm(s)))),
+            SubMenu("&Departamento Pessoal",
+                Screen("Funcionários", s => new EmployeeForm(s)), Screen("Cargos e Funções", s => new JobTitleForm(s)),
+                SubMenu("Folha de Pagamento", Screen("Folha de Pagamento", s => new A1.Desktop.Payroll.PayrollForm(s)),
+                    Screen("Ajustar/Calcular Comissão", s => new A1.Desktop.Payroll.CommissionForm(s))),
+                Screen("Folha de Ponto", s => new A1.Desktop.Payroll.TimesheetForm(s))),
+            SubMenu("T&ributos",
+                Pending("Gerenciador de Tributos"),
+                SubMenu("Cadastro",
+                    Screen("Código País", s => new CountryForm(s)),
+                    Screen("Código UF e ICMS", s => new StateTaxForm(s)),
+                    Screen("Código do Município", s => new CityForm(s)),
+                    Screen("CST - Código de Situação Fiscal", s => new CstForm(s)),
+                    Screen("NCM - Nomenclatura Comum no Mercosul", s => new NcmForm(s)),
+                    Screen("CFOPs", s => new CfopForm(s)))),
+            SubMenu("&Sistema",
+                Screen("Configurações", s => new A1.Desktop.Admin.SettingsForm(s)), Pending("Usuários Conectados"), Pending("Importar e Exportar Dados"),
+                Pending("Backup"), SubMenu("Usuário / Grupo de Usuários", Screen("Usuários", s => new A1.Desktop.Admin.UsersForm(s)),
+                    Screen("Grupos e Permissões", s => new A1.Desktop.Admin.GroupsForm(s)))),
+        ]);
+        MainMenuStrip = menu;
+        Controls.Add(menu);
+    }
+
+    private static ToolStripMenuItem SubMenu(string title, params ToolStripItem[] items)
+    {
+        var menu = new ToolStripMenuItem(title);
+        menu.DropDownItems.AddRange(items);
+        return menu;
+    }
+
+    // As VB6 does at sign-in: creates this month's recurring payables and receivables that are missing.
+    protected override void OnShown(EventArgs e)
+    {
+        base.OnShown(e);
+        try
+        {
+            _services.Recurring.Generate(DateOnly.FromDateTime(DateTime.Today));
+        }
+        catch (Exception problem)
+        {
+            Messages.Error("Não foi possível gerar as contas fixas do mês: " + problem.Message);
+        }
+    }
+
+    private static ToolStripMenuItem Pending(string title) => new(title) { Enabled = false };
+
+    /// <summary>A menu entry that opens one instance of a screen, or brings it to the front.</summary>
+    private ToolStripMenuItem Screen(string title, Func<Services, Form> create)
+    {
+        // Held per entry, not per title: several entries are called "Cadastro".
+        Form? screen = null;
+        return new ToolStripMenuItem(title, null, (_, _) =>
+        {
+            if (screen is null || screen.IsDisposed)
+            {
+                screen = create(_services);
+                screen.MdiParent = this;
+                screen.Show();
+            }
+
+            screen.Activate();
+        });
+    }
+}

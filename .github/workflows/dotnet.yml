@@ -1,0 +1,24 @@
+name: .NET build and tests
+
+on:
+  push:
+    paths: ["2027-A1-source-code/**", ".github/workflows/dotnet.yml"]
+  pull_request:
+    paths: ["2027-A1-source-code/**", ".github/workflows/dotnet.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: 2027-A1-source-code
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet build A1.slnx -c Release
+      - run: dotnet test A1.slnx -c Release --no-build

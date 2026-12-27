@@ -1,0 +1,11 @@
+bin/
+obj/
+publish/
+logs/
+TestResults/
+.vs/
+*.user
+# Connection settings hold the database password.
+*.cfg
+# Real invoices kept for comparison: customer data.
+TXT-NFe-Sample/

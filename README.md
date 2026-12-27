@@ -1,3 +1,5 @@
+> **New:** the system is being rewritten in C# on .NET 10. See [2027-A1-source-code](2027-A1-source-code/).
+
 System developed since 2005 for the complete management of companies (ERP) focused on issuing NF-e. 
 
 Language: VB6 

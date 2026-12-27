@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <AssemblyName>A1</AssemblyName>
+    <RootNamespace>A1.Desktop</RootNamespace>
+    <ApplicationHighDpiMode>SystemAware</ApplicationHighDpiMode>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\A1.Data\A1.Data.csproj" />
+    <EmbeddedResource Include="Icons\*.ico" LogicalName="%(Filename).ico" />
+  </ItemGroup>
+</Project>

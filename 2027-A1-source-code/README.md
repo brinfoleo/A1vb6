@@ -1,0 +1,191 @@
+# A1.Net: a VB6 ERP rewritten on .NET 10
+
+A1 is a Brazilian ERP, developed in VB6 since 2005, focused on issuing NF-e (electronic invoices). This folder
+is its migration to C# and Windows Forms on .NET 10. It keeps the same MySQL database, so both applications can
+run side by side while users move over one screen at a time.
+
+## Highlights
+
+- **Incremental migration of a legacy system**: same database and data formats, familiar screen layouts.
+- **Layered design**: business rules (`A1.Core`) are independent of MySQL (`A1.Data`) and of Windows Forms
+  (`A1.Desktop`), so they are tested without a database or a screen.
+- **Brazilian tax and banking**: NF-e 4.00 with the tax reform fields (IBS and CBS), ICMS, PIS and COFINS,
+  boletos for Banco do Brasil and Bradesco.
+- **Verified against the original**: invoice text files and boleto codes compared with those produced by VB6.
+- **Tooling**: Python generators turn VB6 `.frm` files into Windows Forms designer code.
+
+The original VB6 source is in the other folders of this repository.
+
+## Read first
+
+1. **Tax rules change on 1 January 2027.** Under the tax reform (LC 214/2025) PIS and COFINS end and CBS is
+   charged at its full rate. The NF-e issue here still follows VB6: CBS 0.90% and IBS 0.10% written in the
+   code, plus PIS and COFINS. Confirm the rates and rules with the accountant before issuing in 2027.
+2. **IBS/CBS base differs from VB6, on purpose.** Each line deducts its own ICMS, PIS and COFINS and keeps
+   the centavos (never below zero). VB6 deducts the taxes of the last line from every line and keeps whole
+   reais, so the two programs give different IBS/CBS for the same pre-sale. The rule and the rates live in one
+   place: [`IbsCbs.cs`](src/A1.Core/Invoicing/IbsCbs.cs).
+
+## Status
+
+"Tested" means it ran against the test database. Only the items marked so were exercised beyond opening the
+screen: **nobody has yet used these screens by hand**, apart from the first registers, products and pre-sale.
+
+| Area | What it does | Tested |
+| --- | --- | --- |
+| Login, users, groups, permissions | Sign-in, password change, user and group editors | Screens open; saving from the editors not tested |
+| Company, settings | Editors; only changed fields are written | Screens open; saving not tested |
+| Customers, suppliers, carriers | Full registers | Save and delete |
+| Products and simple registers | Stock, finance, tax and payroll tables | Save and delete |
+| Pre-sale | Issue, taxes, instalments, printing | Figures compared on 150 records; save and delete |
+| NF-e issue | From a pre-sale: stock, receivables, UniNFe text | Text file identical to VB6 on 8 invoices; save |
+| NF-e events | Read returns, cancel, correction letter, void numbers, delete | Database effects; nothing sent to SEFAZ |
+| Purchase invoices | Import the supplier XML: stock and payables; delete | Save and delete with a made-up XML |
+| Invoice types | Editor with the CFOP table | Record storage; screen opens |
+| Payables and receivables | Search, edit, settle, batch settlement, cash book | Save, settle, reopen, post |
+| Recurring titles | Editor; this month's titles created at sign-in | Generation |
+| Boletos (Banco do Brasil, Bradesco) | Codes and A4 printing | 668 of 1,000 stored slips identical (see below) |
+| Stock | Manager, manual movements, Kardex | Movement and Kardex; no kits exist to test |
+| Payroll | Employees, pay lines, commission, time sheet | Pay lines saved and removed; commission calculated |
+| Reports | Customers, pre-sales, invoices, income statement (DRE), CSV export | Queries run |
+
+Not tested at all: **printing** (boletos, pre-sale, reports, time sheet), sending a text file to UniNFe,
+bank registration, and Bradesco slips with the bank.
+
+## Missing
+
+- Purchase invoices typed by hand (only XML import), registering a product or supplier from the XML, and
+  keeping a copy of the XML file in the archive folder (it is stored in the database).
+- Sending anything by email; opening or printing the DANFE.
+- Tax manager, data import and export, company data export, backup, connected users.
+- Pre-sale batch generation; purchase orders (the VB6 table is empty).
+- Product file attachments, the "Financeiro" button on the customer screen.
+- The VB6 report layouts: reports and printouts here are new and simpler.
+
+The pre-sale manager has no code in VB6. Licensing, contracts, chat, SPED and Sintegra were left out on
+request.
+
+## Before using it in production
+
+- Issue the first NF-e of each kind in homologation and compare the text file with VB6. Compared so far: ICMS
+  codes 00 and 60, companies and individuals, instalments. Not compared: other codes, interstate sales to
+  final consumers, referenced invoices, a different delivery address, a vehicle plate.
+- "Gerar TXT" writes only where you choose. Putting the file in the UniNFe folder sends it to SEFAZ.
+- Signing in creates this month's recurring titles, as VB6 does.
+- "Registrar BB" needs `bbCobranca\BBConnectAPI.exe` next to `A1.exe` (the VB6 program). It asks for
+  confirmation; it has never been run from here.
+- Test one Bradesco slip with the bank. The VB6 Bradesco code was broken, so it was written from the
+  FEBRABAN layout.
+
+```powershell
+fc.exe vb6.txt net.txt
+```
+
+## Installing on a station
+
+1. Install the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) (Windows 10 or later).
+2. Copy the `publish` folder to the station.
+3. Copy the `A1.cfg` used by the VB6 application next to `A1.exe`.
+4. Run `A1.exe` and sign in with the same login as in the VB6 application.
+
+Another configuration file can be given with `A1.exe --cfg=C:\path\to\A1.cfg`.
+
+To publish again after a change:
+
+```powershell
+dotnet publish src/A1.Desktop -c Release -o publish
+```
+
+## Error log
+
+The program writes `logs\a1-yyyy-MM-dd.log` next to `A1.exe` (or in `%LOCALAPPDATA%\A1\logs` when that folder
+is read-only) and keeps 30 days. It records starts and sign-ins, every error message shown, unexpected
+errors with their details, and database commands that fail or take more than 2 seconds, with the company,
+user, station and screen. Passwords and the values sent to the database are not written, although an error
+message from MySQL may quote one. Send the file of the day when reporting a problem.
+
+## Layout
+
+| Folder | Contents |
+| --- | --- |
+| `src/A1.Core` | Entities, business rules and repository interfaces |
+| `src/A1.Data` | MySQL access (MySqlConnector), values always passed as parameters |
+| `src/A1.Desktop` | Windows Forms screens |
+| `tests` | Unit tests, and integration tests that need a disposable database |
+| `tools` | Generators of `*.Designer.cs` files from VB6 `.frm` files |
+
+## Tests
+
+```powershell
+dotnet test
+```
+
+The integration tests insert and delete rows, so they run only when `A1_TEST_CFG` points to the `A1.cfg`
+of a **test** database. They expect company 1.
+
+## Adding a simple register
+
+A control named `txtX`, `cboX` or `chkX` edits column `X`. Add the form to `tools/registers.json`, run
+`python tools/generate_registers.py <folder with the .frm files>`, and write a subclass of `TableForm`
+in `src/A1.Desktop/Registers` naming the table, its columns and any validation.
+The generator overwrites the listed Designer files, so do not edit those by hand.
+
+Larger screens use `python tools/frm2designer.py <form.frm> <names.json> <Screen>.Designer.cs`.
+
+## Differences from VB6
+
+Registers and products:
+
+- A screen reloads the record after saving, so it shows the text as stored.
+- Drop-down lists keep the current choice when reopened.
+- Enter on CNPJ/CPF looks the record up only while browsing, not while adding one.
+- Editing a bank account no longer resets its balance to zero.
+- A product balance changes only when the balance field is changed. VB6 also adjusts the stock when a product
+  whose balance differs from its last Kardex entry is saved without touching it.
+- A cloned product starts without stock; VB6 copies the balance into the copy.
+- Stored prices are recalculated only when a price field is edited, not when a product is opened.
+- The invoice history of a product is read when the price tab is opened.
+- Deleting an NCM or a payment term also deletes its lines.
+- Delivery and billing state and city lists on the supplier screen work; in VB6 they query columns that do
+  not exist.
+
+Pre-sale:
+
+- Deleting a pre-sale deletes its own lines and instalments. VB6 deletes the line whose own identifier equals
+  the pre-sale number, which usually belongs to another pre-sale.
+- A pre-sale is saved as a whole: header, lines and instalments are all stored, or none are.
+- The "Itens" column holds the number of lines; VB6 always writes "0000".
+- The instalments are recalculated when the issue date changes.
+- The ICMS rate for a product uses the state on the pre-sale, also for the NCM exception.
+
+NF-e:
+
+- IBS and CBS are calculated line by line, as described under "Read first".
+
+Finance, stock and payroll:
+
+- A settled title cannot be deleted; reopen it first.
+- A manual stock movement of type "NENHUM" is refused; VB6 subtracts the quantity.
+- A recurring title is not created twice when its weekend date falls in the month before, or when the one
+  already there was registered at the bank.
+- The bank registration sends the payer as a person (CPF) or a company (CNPJ); VB6 always sent company.
+- A purchase invoice is saved or deleted as a whole. Deleting it returns the stock from the Kardex and is
+  refused while one of its titles is settled.
+- Deleting a user group is refused while it has users.
+- The income statement, the pre-sale report and manual account entries have no access right of their own in
+  VB6; they use those of the finance manager, the pre-sale and the account statement.
+
+## Kept as in VB6, because both applications share the data
+
+- New records are stored in upper case without accents; edited records keep the typed case.
+- Apostrophes become `´` on edit.
+- Money and dates are stored as text in the Brazilian format.
+- The password format is the one VB6 reads. Replace it with salted hashes once the VB6 application is retired.
+- Account, payment terms and document type on the supplier screen show the stored value but offer no list.
+- The state registration of a supplier is not validated, and its "Imprimir" button does nothing.
+
+## Boleto comparison
+
+Of 1,000 slips stored by VB6, 668 are identical in barcode, digitable line and "nosso número". Of the other
+332, 262 have the same value and factor and differ only in the bank's free field (older format), 69 had their
+value or due date changed after printing, and one was stored with a wrong value.

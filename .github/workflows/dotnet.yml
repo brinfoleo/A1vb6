@@ -1,6 +1,7 @@
 name: .NET build and tests
 
 on:
+  workflow_dispatch:
   push:
     paths: ["2027-A1-source-code/**", ".github/workflows/dotnet.yml"]
   pull_request:

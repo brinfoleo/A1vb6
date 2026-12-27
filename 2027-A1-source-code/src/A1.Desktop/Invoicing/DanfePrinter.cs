@@ -17,9 +17,10 @@ internal sealed class DanfePrinter(NfeDocument document, string logoPath = "")
     // Title, width and whether the column is a figure.
     private static readonly (string Title, float Width, bool Right)[] Columns =
     [
-        ("CÓDIGO", 17, false), ("DESCRIÇÃO DO PRODUTO", 49, false), ("NCM", 13, false), ("CST", 7, false),
-        ("CFOP", 8, false), ("UN", 7, false), ("QTD", 14, true), ("V. UNIT", 15, true), ("V. TOTAL", 16, true),
-        ("BC ICMS", 14, true), ("V. ICMS", 11, true), ("V. IPI", 10, true), ("ICMS%", 7.5F, true), ("IPI%", 7.5F, true),
+        ("CÓDIGO", 14, false), ("DESCRIÇÃO DO PRODUTO", 37, false), ("NCM", 13, false), ("CST", 7, false),
+        ("CFOP", 8, false), ("UN", 7, false), ("QTD", 13, true), ("V. UNIT", 14, true), ("V. TOTAL", 15, true),
+        ("BC ICMS", 13, true), ("V. ICMS", 11, true), ("V. IPI", 10, true), ("ICMS%", 7, true), ("IPI%", 7, true),
+        ("V. IBS", 10, true), ("V. CBS", 10, true),
     ];
 
     private readonly NfeRow _h = document.Header;
@@ -304,10 +305,15 @@ internal sealed class DanfePrinter(NfeDocument document, string logoPath = "")
             ("VALOR DO ICMS", Money(_h["total_vICMS"]), 39), ("BASE DE CÁLC. ICMS ST", Money(_h["total_vBCST"]), 39),
             ("VALOR DO ICMS ST", Money(_h["total_vICMSST"]), 39),
             ("VALOR TOTAL DOS PRODUTOS", Money(_h["total_vProd"]), 0));
-        return Line(graphics, y, ("VALOR DO FRETE", Money(_h["total_vFrete"]), 32),
+        y = Line(graphics, y, ("VALOR DO FRETE", Money(_h["total_vFrete"]), 32),
             ("VALOR DO SEGURO", Money(_h["total_vSeg"]), 32), ("DESCONTO", Money(_h["total_vDesc"]), 32),
             ("OUTRAS DESPESAS", Money(_h["total_vOutro"]), 32), ("VALOR DO IPI", Money(_h["total_vIPI"]), 29),
             ("VALOR TOTAL DA NOTA", Money(_h["total_vNF"]), 0));
+        // The taxes of the reform (LC 214/2025), which the VB6 report predates.
+        return Line(graphics, y, ("BASE DE CÁLC. IBS/CBS", Money(_h["total_vBCIBSCBS"]), 49),
+            ("VALOR DO IBS ESTADUAL", Money(_h["total_IBSUFvIBSUF"]), 49),
+            ("VALOR DO IBS MUNICIPAL", Money(_h["total_IBSMunvIBSMun"]), 49),
+            ("VALOR DA CBS", Money(_h["total_CBSvCBS"]), 0));
     }
 
     private float Transport(Graphics graphics, float y)
@@ -330,6 +336,7 @@ internal sealed class DanfePrinter(NfeDocument document, string logoPath = "")
         item["ICMS_origem"] + item["ICMS_CST"], item["det_CFOP"], item["det_uCom"], Quantity(item["det_qCom"]),
         UnitPrice(item["det_vUnCom"]), Money(item["det_vProd"]), Money(item["ICMS_vBc"]), Money(item["ICMS_vICMS"]),
         Money(item["IPI_vIPI"]), Quantity(item["ICMS_pICMS"]), Quantity(item["IPI_pIPI"]),
+        Money(item["IBSCBS_vIBS"]), Money(item["IBSCBS_vCBS"]),
     ];
 
     private bool Items(Graphics graphics, float y, float bottom)

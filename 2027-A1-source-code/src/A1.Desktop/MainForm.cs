@@ -24,6 +24,7 @@ internal sealed class MainForm : Form
 
         // Kept apart so that the toolbar opens the same windows as the menu.
         var preSale = Screen("Emissão", s => new A1.Desktop.Sales.PreSaleForm(s));
+        var salesDesk = Screen("Gerenciador de Pré-Venda", s => new A1.Desktop.Sales.SalesManagerForm(s, preSale.PerformClick));
         var issue = Screen("Emitir NF-e", s => new A1.Desktop.Invoicing.NfeIssueForm(s));
         var invoices = Screen("Gerenciador de NF-e", s => new A1.Desktop.Invoicing.NfeListForm(s));
         var events = Screen("Carta de Correção / Cancelar NF-e", s => new A1.Desktop.Invoicing.NfeListForm(s));
@@ -65,7 +66,7 @@ internal sealed class MainForm : Form
                 SubMenu("Ordem de Compras", Pending("Pedido de Compra"), Pending("Relatório"))),
             SubMenu("Fat&uramento",
                 SubMenu("Contrato", Pending("Gerenciador de Contratos")),
-                SubMenu("Pré Venda", preSale, Pending("Gerenciador de Pré-Venda"),
+                SubMenu("Pré Venda", preSale, salesDesk,
                     Pending("Gerar Pré-venda em Lote"), Screen("Relatório", s => new A1.Desktop.Reports.ReportForm(
                     "Pré-Vendas - Relatório", s.Permissions.For("formFaturamentoPV"), true, true, s.Reports.PreSales))),
                 SubMenu("Nota Fiscal", issue,
@@ -98,7 +99,7 @@ internal sealed class MainForm : Form
         toolbar.Items.AddRange(
         [
             Shortcut("presale", "Pré-Venda", preSale.PerformClick),
-            Shortcut("sales", "Gerenciador de Vendas", Messages.NotMigrated),
+            Shortcut("sales", "Gerenciador de Vendas", salesDesk.PerformClick),
             new ToolStripSeparator(),
             Shortcut("nfelist", "Gerenciador de NFe", invoices.PerformClick),
             Shortcut("nfeissue", "Emissão de NFe", issue.PerformClick),

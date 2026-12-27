@@ -24,6 +24,7 @@ internal sealed class Services(Database database, Session session, A1.Core.Finan
     public A1.Core.Payroll.IPayrollRepository Payroll { get; } = new PayrollRepository(database, session);
     public A1.Core.Common.IRowStore Rows { get; } = new RowStore(database, session);
     public A1.Core.Finance.IRecurringRepository Recurring { get; } = new RecurringRepository(database, session);
+    public ISalesDeskRepository SalesDesk { get; } = new SalesDeskRepository(database, session);
     public int CompanyId => session.CompanyId;
 
     /// <summary>The setting "Mostrar icone para Manutenção de Tabela", which VB6 applies to every toolbar.</summary>

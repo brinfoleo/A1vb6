@@ -38,6 +38,7 @@ screen: **nobody has yet used these screens by hand**, apart from the first regi
 | Customers, suppliers, carriers | Full registers | Save and delete |
 | Products and simple registers | Stock, finance, tax and payroll tables | Save and delete |
 | Pre-sale | Issue, taxes, instalments, printing | Figures compared on 150 records; save and delete |
+| Pre-sale manager | VB6 "Gerenciador de Clientes": the customers of a seller with pre-sales, overdue titles, contacts, invoices and invoiced products | Screen driven with in-memory data; queries not run against MySQL |
 | NF-e issue | Laid out as in VB6; from a pre-sale: stock, receivables, UniNFe text | Text file identical to VB6 on 8 invoices; save. The new screen only with in-memory data |
 | NF-e manager | Same layout as VB6: filters, automatic update, details, e-mail history, XML export, DANFE, cancellation protocol, status query, invoice printing, XML by e-mail | Screen driven with in-memory data; printouts drawn to images; e-mail only to a test server on the same machine; queries not run against MySQL |
 | NF-e events | Read returns, cancel, correction letter, void numbers, delete | Database effects; nothing sent to SEFAZ |
@@ -56,7 +57,7 @@ bank registration, UniDANFE, a real e-mail server, and Bradesco slips with the b
 ## Layout compared with VB6
 
 Laid out from the VB6 forms: company, settings, users and groups, registers, products, customers, suppliers,
-carriers, pre-sale, invoice types, recurring titles, NF-e issue, NF-e manager, and the financial manager with
+carriers, pre-sale and its manager, invoice types, recurring titles, NF-e issue, NF-e manager, and the financial manager with
 its filter and title screen. The main window has the VB6 menu and icon toolbar.
 
 Still laid out by hand: cash book, batch settlement, pre-sale instalments, voiding NF-e numbers, purchase

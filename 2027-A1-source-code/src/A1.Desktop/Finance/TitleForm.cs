@@ -54,7 +54,10 @@ internal sealed partial class TitleForm : RecordForm
         DigitsOnly(txtDiasProtesto);
         Wire();
         AddToolbarButton("clone", "Clonar", Clone, beforeSearch: true);
-        AddToolbarButton("maintenance", "Manutenção da Tabela", Messages.NotMigrated);
+        if (services.ShowTableMaintenance)
+        {
+            AddToolbarButton("maintenance", "Manutenção da Tabela", Messages.NotMigrated);
+        }
         Initialise(_permissions);
         ShowKind();
     }

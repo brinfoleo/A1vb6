@@ -94,7 +94,10 @@ internal sealed partial class UserManagerForm : Form
         Button("save", "Salvar", Save, _editingButtons);
         Button("cancel", "Cancelar", Cancel, _editingButtons);
         _toolbar.Items.Add(new ToolStripSeparator());
-        Button("maintenance", "Manutenção da Tabela", Messages.NotMigrated, _browsing);
+        if (_services.ShowTableMaintenance)
+        {
+            Button("maintenance", "Manutenção da Tabela", Messages.NotMigrated, _browsing);
+        }
         Controls.Add(_toolbar);
     }
 

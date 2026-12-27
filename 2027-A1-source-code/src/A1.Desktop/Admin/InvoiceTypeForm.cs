@@ -22,7 +22,10 @@ internal sealed partial class InvoiceTypeForm : RowForm
         ConfigureLines();
         BindTaxId(txtID);
         AddToolbarButton("clone", "Clonar", Clone, beforeSearch: true);
-        AddToolbarButton("maintenance", "Manutenção da Tabela", Messages.NotMigrated);
+        if (services.ShowTableMaintenance)
+        {
+            AddToolbarButton("maintenance", "Manutenção da Tabela", Messages.NotMigrated);
+        }
         Initialise(services.Permissions.For("formFaturamentoTipoNotaFiscal"));
     }
 

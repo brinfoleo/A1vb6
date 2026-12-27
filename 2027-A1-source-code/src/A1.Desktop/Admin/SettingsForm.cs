@@ -17,7 +17,10 @@ internal sealed partial class SettingsForm : RowForm
         ConfigureDates();
         ConfigureCombos();
         ConfigureButtons();
-        AddToolbarButton("maintenance", "Manutenção da Tabela", Messages.NotMigrated);
+        if (services.ShowTableMaintenance)
+        {
+            AddToolbarButton("maintenance", "Manutenção da Tabela", Messages.NotMigrated);
+        }
         HideRecordButtons();
         Initialise(services.Permissions.For("formConfiguracoes"));
     }

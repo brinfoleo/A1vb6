@@ -17,7 +17,10 @@ internal sealed partial class CompanyForm : RowForm
         ConfigureCombos();
         ConfigureLogo();
         BindTaxId(txtCNPJ);
-        AddToolbarButton("maintenance", "Manutenção da Tabela", Messages.NotMigrated);
+        if (services.ShowTableMaintenance)
+        {
+            AddToolbarButton("maintenance", "Manutenção da Tabela", Messages.NotMigrated);
+        }
         Initialise(services.Permissions.For("formEmpresas"));
     }
 

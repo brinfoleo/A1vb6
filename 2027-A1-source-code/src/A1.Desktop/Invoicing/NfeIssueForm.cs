@@ -41,7 +41,10 @@ internal sealed partial class NfeIssueForm : Form
         AddButton("presaleedit", "Editar pré-venda", EditPreSale);
         _send = AddButton("authorise", "Envia NF-e", Send);
         _toolbar.Items.Add(new ToolStripSeparator());
-        AddButton("maintenance", "Manutenção da Tabela", Messages.NotMigrated);
+        if (services.ShowTableMaintenance)
+        {
+            AddButton("maintenance", "Manutenção da Tabela", Messages.NotMigrated);
+        }
         Controls.Add(_toolbar);
 
         SetUpControls();

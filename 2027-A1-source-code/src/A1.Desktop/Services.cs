@@ -25,6 +25,11 @@ internal sealed class Services(Database database, Session session, A1.Core.Finan
     public A1.Core.Common.IRowStore Rows { get; } = new RowStore(database, session);
     public A1.Core.Finance.IRecurringRepository Recurring { get; } = new RecurringRepository(database, session);
     public int CompanyId => session.CompanyId;
+
+    /// <summary>The setting "Mostrar icone para Manutenção de Tabela", which VB6 applies to every toolbar.</summary>
+    public bool ShowTableMaintenance => Rows.Rows("configuracoes").FirstOrDefault()
+        ?.GetValueOrDefault("MenuManutencaoTabelas") is not (null or "" or "0" or "False");
+
     public int UserId => session.UserId;
     public A1.Core.Reports.IReportRepository Reports { get; } = new ReportRepository(database, session);
     public A1.Core.Invoicing.IEntryRepository Entries { get; } = new EntryRepository(database, session);

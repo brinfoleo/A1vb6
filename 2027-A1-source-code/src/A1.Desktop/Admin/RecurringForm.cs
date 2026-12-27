@@ -58,7 +58,10 @@ internal sealed partial class RecurringForm : RowForm
         }
 
         AddToolbarButton("listing", "Imprimir Listagem Geral", Messages.NotMigrated, beforeSearch: true);
-        AddToolbarButton("maintenance", "Manutenção da Tabela", Messages.NotMigrated);
+        if (services.ShowTableMaintenance)
+        {
+            AddToolbarButton("maintenance", "Manutenção da Tabela", Messages.NotMigrated);
+        }
         // Not on the VB6 screen, which only creates the titles at sign-in.
         AddToolbarButton("refresh", "Gerar mês atual", Generate);
         Initialise(services.Permissions.For("formFinanceiroContasPRFixa"));

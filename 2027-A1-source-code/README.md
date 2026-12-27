@@ -45,6 +45,7 @@ screen: **nobody has yet used these screens by hand**, apart from the first regi
 | NF-e issue | Laid out as in VB6; from a pre-sale: stock, receivables, UniNFe text | Text file identical to VB6 on 8 invoices; save. The new screen only with in-memory data |
 | NF-e manager | Same layout as VB6: filters, automatic update, details, e-mail history, XML export, DANFE, cancellation protocol, status query, invoice printing, XML by e-mail | Screen driven with in-memory data; printouts drawn to images; e-mail only to a test server on the same machine; queries not run against MySQL |
 | NF-e events | Read returns, cancel, correction letter, void numbers, delete | Database effects; nothing sent to SEFAZ |
+| Correction letter and cancellation | The two VB6 screens, opened from the menu and the toolbar; the printed letter | Screens opened and printout drawn to an image; saving, searching and the UniNFe files from these screens not run against MySQL |
 | Purchase invoices | Import the supplier XML: stock and payables; delete | Save and delete with a made-up XML |
 | Invoice types | Same layout as VB6, with the CFOP table and cloning | Screen driven with in-memory data; not against MySQL |
 | Payables and receivables | Financial manager, filter and title screen laid out as in VB6; batch settlement, cash book | Save, settle, reopen, post; the new screens only with in-memory data, their queries not against MySQL |
@@ -211,7 +212,9 @@ Finance, stock and payroll:
   it to the send folder. "Consultar Situação" does the same with its query file.
 - "DANFe" calls UniDANFE, as VB6 does, when the authorised XML and the program are found; otherwise it offers
   a preview drawn from the stored invoice (marked when cancelled or without fiscal value).
-- The duplicata and the cancellation protocol are new, simpler layouts.
+- The duplicata, the cancellation protocol and the correction letter are new, simpler layouts.
+- The correction letter and cancellation screens save the UniNFe file where you choose, and ask for
+  confirmation before cancelling.
 - An invoice type needs a model and a series.
 - The income statement, the pre-sale report and manual account entries have no access right of their own in
   VB6; they use those of the finance manager, the pre-sale and the account statement.

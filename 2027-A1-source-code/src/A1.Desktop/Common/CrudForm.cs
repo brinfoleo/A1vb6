@@ -107,6 +107,9 @@ internal class CrudForm : Form
         _toolbar.Items[_toolbar.Items.IndexOf(_search) + 1].Visible = false;
     }
 
+    /// <summary>For a screen whose records are never changed or removed.</summary>
+    protected void HideEditButtons() => _edit.Visible = _delete.Visible = false;
+
     protected virtual void OnNew() { }
     protected virtual void OnEdit() { }
     protected virtual void OnDelete() { }

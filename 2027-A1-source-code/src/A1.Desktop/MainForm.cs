@@ -30,7 +30,8 @@ internal sealed class MainForm : Form
         var salesDesk = Screen("Gerenciador de Pré-Venda", s => new A1.Desktop.Sales.SalesManagerForm(s, preSale.PerformClick));
         var issue = Screen("Emitir NF-e", s => new A1.Desktop.Invoicing.NfeIssueForm(s));
         var invoices = Screen("Gerenciador de NF-e", s => new A1.Desktop.Invoicing.NfeListForm(s));
-        var events = Screen("Carta de Correção / Cancelar NF-e", s => new A1.Desktop.Invoicing.NfeListForm(s));
+        var correction = Screen("Carta de Correção", s => new A1.Desktop.Invoicing.CorrectionForm(s));
+        var cancellation = Screen("Cancelar NF-e", s => new A1.Desktop.Invoicing.CancellationForm(s));
         var finance = Screen("Gerenciador Financeiro", s => new A1.Desktop.Finance.TitleListForm(s));
         var title = Screen("Contas a Pagar/Receber", s => new A1.Desktop.Finance.TitleForm(s));
         var batch = Screen("Baixa automática de títulos", s => new A1.Desktop.Finance.BatchSettleForm(s));
@@ -71,7 +72,7 @@ internal sealed class MainForm : Form
                 SubMenu("Pré Venda", preSale, salesDesk,
                     Pending("Gerar Pré-venda em Lote"), Screen("Relatório", A1.Desktop.Reports.ListingReports.PreSales)),
                 SubMenu("Nota Fiscal", issue,
-                    invoices, events,
+                    invoices, correction, cancellation,
                     Screen("Análise de Faturas/NF-e", A1.Desktop.Reports.AnalysisForm.Invoicing),
                     Screen("Inutilizar Número NF", s => new A1.Desktop.Invoicing.DisableNumbersForm(s)), Screen("Entrada", s => new A1.Desktop.Invoicing.EntryForm(s)),
                     Screen("Relatório", s => new A1.Desktop.Reports.ReportForm(
@@ -105,8 +106,8 @@ internal sealed class MainForm : Form
             new ToolStripSeparator(),
             Shortcut("nfelist", "Gerenciador de NFe", invoices.PerformClick),
             Shortcut("nfeissue", "Emissão de NFe", issue.PerformClick),
-            Shortcut("nfecorrection", "Carta correção", events.PerformClick),
-            Shortcut("nfecancel", "Cancelar NFe", events.PerformClick),
+            Shortcut("nfecorrection", "Carta correção", correction.PerformClick),
+            Shortcut("nfecancel", "Cancelar NFe", cancellation.PerformClick),
             new ToolStripSeparator(),
             Shortcut("financemanager", "Gerenciador Financeiro", finance.PerformClick),
             Shortcut("titles", "Contas Pagar / Receber", title.PerformClick),

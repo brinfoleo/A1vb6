@@ -18,7 +18,22 @@ public enum TitleDate
 /// both open and settled titles.
 /// </summary>
 public sealed record TitleFilter(
-    TitleDate Date, DateOnly? From, DateOnly? To, string Kind, bool? Settled, string Name, string Document);
+    TitleDate Date, DateOnly? From, DateOnly? To, string Kind, bool? Settled, string Name, string Document)
+{
+    // The rest of the VB6 filter screen; empty means no restriction.
+
+    /// <summary>"F" (fixed) or "V" (variable).</summary>
+    public string Fixed { get; init; } = "";
+    public IReadOnlyList<int> DocumentTypes { get; init; } = [];
+    public IReadOnlyList<int> CostCentres { get; init; } = [];
+
+    /// <summary>Each code also matches the accounts below it.</summary>
+    public IReadOnlyList<string> ChartCodes { get; init; } = [];
+    public IReadOnlyList<string> Names { get; init; } = [];
+    public decimal? ValueFrom { get; init; }
+    public decimal? ValueTo { get; init; }
+    public string BankNumber { get; init; } = "";
+}
 
 /// <summary>What the operator types for a payable or receivable title (VB6 formFinanceiroContasPRCadastro).</summary>
 public sealed record TitleData
@@ -75,6 +90,9 @@ public interface ITitleRepository
     NfeRow? Find(int id);
 
     TitleLists Lists();
+
+    /// <summary>The names on the stored titles that start with, or contain, the text.</summary>
+    IReadOnlyList<string> Names(string text, bool anywhere);
 
     IReadOnlyList<LookupItem> Parties(string table, string namePrefix);
 

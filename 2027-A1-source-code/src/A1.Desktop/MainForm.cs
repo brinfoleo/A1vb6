@@ -32,7 +32,7 @@ internal sealed class MainForm : Form
             SubMenu("&Transportadoras", Screen("Cadastro", s => new CarrierForm(s))),
             SubMenu("F&inanceiro",
                 SubMenu("Cadastro",
-                    Screen("Contas a Pagar/Receber", s => new A1.Desktop.Finance.TitleListForm(s)), Screen("Contas a Pagar/Receber Fixas", s => new A1.Desktop.Admin.RecurringForm(s)), new ToolStripSeparator(),
+                    Screen("Contas a Pagar/Receber", s => new A1.Desktop.Finance.TitleForm(s)), Screen("Contas a Pagar/Receber Fixas", s => new A1.Desktop.Admin.RecurringForm(s)), new ToolStripSeparator(),
                     Screen("Condições de Pagamento", s => new PaymentTermsForm(s)),
                     Screen("Tipo de Documento", s => new DocumentTypeForm(s)),
                     Screen("Banco", s => new BankForm(s)),

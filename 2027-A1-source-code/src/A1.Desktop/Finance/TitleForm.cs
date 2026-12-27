@@ -7,225 +7,218 @@ using A1.Desktop.Common;
 
 namespace A1.Desktop.Finance;
 
-/// <summary>One payable or receivable title, with its settlement (VB6 formFinanceiroContasPRCadastro).</summary>
-internal sealed class TitleForm : Form
+/// <summary>
+/// One payable or receivable title with its settlement, laid out as the VB6 formFinanceiroContasPRCadastro.
+/// </summary>
+internal sealed partial class TitleForm : RecordForm
 {
+    private const string Titles = "financeirocontasprcadastro";
     private static readonly CultureInfo Brazil = CultureInfo.GetCultureInfo("pt-BR");
-    private static readonly string[] Tables = ["CLIENTES", "FORNECEDORES", "TRANSPORTADORAS", "FUNCIONARIOS", ""];
 
-    private readonly ITitleRepository _titles;
-    private readonly int _id;
-    private readonly TitleData _loaded;
+    // The position in the VB6 "Cadastro" list and the table it stands for.
+    private static readonly (string Table, string Text)[] Registers =
+    [
+        ("", "00 - Outros"), ("CLIENTES", "01 - Clientes"), ("FORNECEDORES", "02 - Fornecedores"),
+        ("TRANSPORTADORAS", "03 - Transportadora"), ("FUNCIONARIOS", "04 - Funcionario"),
+    ];
 
-    private readonly RadioButton _payable = new() { Text = "Conta a Pagar", Location = new Point(10, 8), AutoSize = true };
-    private readonly RadioButton _receivable = new() { Text = "Conta a Receber", Location = new Point(130, 8), AutoSize = true, Checked = true };
-    private readonly DateTimePicker _issued = Date(110, 36);
-    private readonly DateTimePicker _due = Date(470, 36);
-    private readonly TextBox _invoice = Box(110, 62, 120);
-    private readonly TextBox _invoiceValue = Box(470, 62, 100);
-    private readonly TextBox _number = Box(110, 88, 120);
-    private readonly TextBox _value = Box(470, 88, 100);
-    private readonly ComboBox _table = new() { Location = new Point(110, 114), Width = 140, DropDownStyle = ComboBoxStyle.DropDownList };
-    private readonly ComboBox _party = new() { Location = new Point(256, 114), Width = 314 };
-    private readonly TextBox _taxId = Box(110, 140, 140);
-    private readonly ComboBox _type = Grids.Combo(new Point(110, 166), 190);
-    private readonly ComboBox _account = Grids.Combo(new Point(380, 166), 190);
-    private readonly ComboBox _centre = Grids.Combo(new Point(110, 192), 190);
-    private readonly ComboBox _chart = Grids.Combo(new Point(380, 192), 190);
-    private readonly ComboBox _bank = Grids.Combo(new Point(110, 218), 190);
-    private readonly TextBox _bankNumber = Box(380, 218, 190);
-    private readonly TextBox _line = Box(110, 244, 460);
-    private readonly TextBox _fine = Box(110, 270, 60);
-    private readonly TextBox _interest = Box(260, 270, 60);
-    private readonly TextBox _protest = Box(470, 270, 60);
-    private readonly TextBox _addition = Box(110, 296, 100);
-    private readonly TextBox _rebate = Box(380, 296, 100);
-    private readonly TextBox _deduction = Box(110, 322, 100);
-    private readonly TextBox _late = Box(380, 322, 100);
-    private readonly TextBox _charged = new() { Location = new Point(110, 348), Width = 100, ReadOnly = true };
-    private readonly TextBox _notes = new() { Location = new Point(110, 374), Size = new Size(460, 50), Multiline = true };
-    private readonly CheckBox _settled = new() { Text = "Quitado", Location = new Point(10, 434), AutoSize = true };
-    private readonly DateTimePicker _settledOn = Date(150, 432);
-    private readonly ComboBox _settlementAccount = Grids.Combo(new Point(380, 432), 190);
+    private readonly Services _services;
+    private readonly Permissions _permissions;
+    private readonly int _opening;
+    private readonly Dictionary<int, string> _chartCodes = [];
+    private NfeRow? _row;
+    private bool _loading;
 
-    public TitleForm(ITitleRepository titles, TitleData title)
+    public TitleForm(Services services, int id = 0) : base(services.Audit)
     {
-        (_titles, _id, _loaded) = (titles, title.Id, title);
-        Text = title.Id == 0 ? "Contas a Pagar/Receber - Novo" : $"Contas a Pagar/Receber - {title.Id}";
-        Font = new Font("Microsoft Sans Serif", 8.25F);
-        FormBorderStyle = FormBorderStyle.FixedDialog;
-        MaximizeBox = false;
-        MinimizeBox = false;
-        StartPosition = FormStartPosition.CenterParent;
-        AutoScaleDimensions = new SizeF(96F, 96F);
-        AutoScaleMode = AutoScaleMode.Dpi;
-        ClientSize = new Size(584, 506);
-
-        Label C(string text, int x, int y) => Grids.Caption(text, x, y);
-        Controls.AddRange(
-        [
-            _payable, _receivable, C("Emissão:", 10, 40), _issued, C("Vencimento:", 390, 40), _due,
-            C("Nº da fatura:", 10, 65), _invoice, C("Valor fatura:", 390, 65), _invoiceValue,
-            C("Nº duplicata:", 10, 91), _number, C("Valor:", 390, 91), _value,
-            C("Sacado/Cedente:", 10, 117), _table, _party, C("CNPJ/CPF:", 10, 143), _taxId,
-            C("Documento:", 10, 169), _type, C("Conta:", 320, 169), _account,
-            C("Centro custos:", 10, 195), _centre, C("Plano:", 320, 195), _chart,
-            C("Banco:", 10, 221), _bank, C("Nosso nº:", 320, 221), _bankNumber,
-            C("Linha digitável:", 10, 247), _line,
-            C("Multa (mês) %:", 10, 273), _fine, C("Juros (dia) %:", 180, 273), _interest, C("Protesto (dias):", 380, 273), _protest,
-            C("Acréscimos (+):", 10, 299), _addition, C("Abatimento (-):", 290, 299), _rebate,
-            C("Deduções (-):", 10, 325), _deduction, C("Mora/Multa (+):", 290, 325), _late,
-            C("Valor cobrado:", 10, 351), _charged, C("Observações:", 10, 377), _notes,
-            _settled, C("Pagamento:", 85, 436), _settledOn, C("Conta:", 320, 436), _settlementAccount,
-        ]);
-        var save = Grids.Button("&Salvar", 370, 468, Save);
-        var cancel = Grids.Button("&Cancelar", 476, 468, Close);
-        Controls.AddRange([save, cancel]);
-        CancelButton = cancel;
-
-        _table.Items.AddRange(["Clientes", "Fornecedores", "Transportadoras", "Funcionários", "(sem cadastro)"]);
-        var lists = titles.Lists();
-        Grids.Fill(_type, lists.DocumentTypes);
-        Grids.Fill(_account, lists.Accounts);
-        Grids.Fill(_settlementAccount, lists.Accounts);
-        Grids.Fill(_centre, lists.CostCentres);
-        Grids.Fill(_chart, lists.Chart);
-        Grids.Fill(_bank, lists.Banks);
-        Show(title);
-
-        _table.SelectedIndexChanged += (_, _) =>
+        (_services, _opening) = (services, id);
+        _permissions = services.Permissions.For("formFinanceiroContasPRCadastro");
+        InitializeComponent();
+        Text = "Contas a Pagar/Receber";
+        lblContas.AutoSize = false;
+        lblContas.ForeColor = Color.White;
+        lblContas.Font = new Font(Font.FontFamily, 18F, FontStyle.Bold);
+        lblContas.TextAlign = ContentAlignment.MiddleCenter;
+        txtVlCobrado.ReadOnly = true;
+        cboNome.DropDownStyle = ComboBoxStyle.DropDown;
+        foreach (var combo in new[]
         {
-            _party.Items.Clear();
-            _party.Text = "";
-            _taxId.Clear();
-        };
-        _party.DropDown += (_, _) => FillParties();
-        _party.SelectedIndexChanged += (_, _) =>
+            cboCadastro, cboNome, cboConta, cboContaQuitacao, cboCentroCustos, cboDocumento, cboPlanoContas, cboBanco,
+        })
         {
-            if (_party.SelectedItem is LookupItem chosen)
+            combo.DisplayMember = nameof(LookupItem.Text);
+        }
+
+        DigitsOnly(txtDiasProtesto);
+        Wire();
+        AddToolbarButton("clone", "Clonar", Clone, beforeSearch: true);
+        AddToolbarButton("maintenance", "Manutenção da Tabela", Messages.NotMigrated);
+        Initialise(_permissions);
+        ShowKind();
+    }
+
+    protected override string RecordKind => "título";
+
+    protected override string DeletionDetails => $"CNPJ: {txtDoc.Text}\nNome: {cboNome.Text}";
+
+    private bool Settled => _row is not null && _row["DataQuitacao"] != "";
+
+    protected override void OnShown(EventArgs e)
+    {
+        base.OnShown(e);
+        if (!IsDisposed && _opening != 0)
+        {
+            ShowRecord(_opening);
+        }
+    }
+
+    private void Wire()
+    {
+        optContas_0.CheckedChanged += (_, _) => ShowKind();
+        optContas_1.CheckedChanged += (_, _) => ShowKind();
+        cboCadastro.DropDown += (_, _) => Keep(cboCadastro, RegisterItems());
+        cboConta.DropDown += (_, _) => Keep(cboConta, AccountItems());
+        cboContaQuitacao.DropDown += (_, _) => Keep(cboContaQuitacao, AccountItems());
+        cboCentroCustos.DropDown += (_, _) => Keep(cboCentroCustos, Numbered(_services.Titles.Lists().CostCentres));
+        cboDocumento.DropDown += (_, _) => Keep(cboDocumento, Numbered(_services.Titles.Lists().DocumentTypes));
+        cboPlanoContas.DropDown += (_, _) => Keep(cboPlanoContas, ChartItems());
+        cboBanco.DropDown += (_, _) => Keep(cboBanco, Numbered(_services.Titles.Lists().Banks));
+        cboCadastro.SelectedIndexChanged += (_, _) =>
+        {
+            if (IsEditing && !_loading)
             {
-                _taxId.Text = _titles.PartyTaxId(Table, chosen.Id);
+                cboNome.Items.Clear();
+                cboNome.Text = "";
+                txtDoc.Clear();
             }
         };
-        foreach (var box in new[] { _value, _addition, _rebate, _deduction, _late })
+        cboNome.DropDown += (_, _) => FillParties();
+        cboNome.SelectedIndexChanged += (_, _) =>
+        {
+            if (!_loading && cboNome.SelectedItem is LookupItem chosen)
+            {
+                txtDoc.Text = _services.Titles.PartyTaxId(Table, chosen.Id);
+            }
+        };
+        cboConta.SelectedIndexChanged += (_, _) => AccountChosen();
+        chkQuitado.CheckedChanged += (_, _) => SettlementChanged();
+        dtpQuitacao.ValueChanged += (_, _) => SettlementChanged();
+        foreach (var box in new[] { txtVlDuplicata, txtAcrescimo, txtAbatimento, txtDeducoes, txtMultaMora })
         {
             box.Leave += (_, _) => Recalculate();
         }
-
-        _settled.CheckedChanged += (_, _) => SettlementChanged();
-        _settledOn.ValueChanged += (_, _) => SettlementChanged();
     }
 
-    private string Table => _table.SelectedIndex < 0 ? "" : Tables[_table.SelectedIndex];
-
-    private static DateTimePicker Date(int x, int y) => new() { Location = new Point(x, y), Width = 100, Format = DateTimePickerFormat.Short };
-
-    private static TextBox Box(int x, int y, int width) => new() { Location = new Point(x, y), Width = width };
-
-    private static string Money(decimal value) => value.ToString("#,##0.00", Brazil);
-
-    private static decimal Number(TextBox box)
+    // VB6 writes the kind in large letters on red or blue.
+    private void ShowKind()
     {
-        var text = box.Text.Trim();
-        if (text == "")
+        (lblContas.Text, lblContas.BackColor) =
+            optContas_0.Checked ? ("A PAGAR", Color.Red) :
+            optContas_1.Checked ? ("A RECEBER", Color.Blue) : ("", SystemColors.Control);
+    }
+
+    private static LookupItem[] RegisterItems() => [.. Registers.Select((r, i) => new LookupItem(i, r.Text))];
+
+    private static IEnumerable<LookupItem> Numbered(IEnumerable<LookupItem> items) =>
+        items.Select(i => new LookupItem(i.Id, $"{i.Id:000} - {i.Text}"));
+
+    private IEnumerable<LookupItem> AccountItems() => _services.Rows.Rows("financeiroconta").Select(r =>
+    {
+        var id = int.Parse(r["Id"], CultureInfo.InvariantCulture);
+        return new LookupItem(id, $"{id:000} - {r["Agencia"]}/{r["Conta"]}");
+    });
+
+    // The lists give "description (code)"; VB6 shows "id - (code) description".
+    private List<LookupItem> ChartItems()
+    {
+        _chartCodes.Clear();
+        return [.. _services.Titles.Lists().Chart.Select(item =>
         {
-            return 0;
-        }
-
-        return decimal.TryParse(text, NumberStyles.Number, Brazil, out var value)
-            ? value
-            : throw new IssueException($"Valor inválido: {text}");
+            var open = item.Text.LastIndexOf('(');
+            var code = open >= 0 ? item.Text[(open + 1)..].TrimEnd(')') : "";
+            _chartCodes[item.Id] = code;
+            var description = open >= 0 ? item.Text[..open].TrimEnd() : item.Text;
+            return new LookupItem(item.Id, $"{item.Id:000} - ({code}) {description}");
+        })];
     }
 
-    private static int PartyIndex(string table) => table.Trim().ToUpperInvariant() switch
+    private static void Keep(ComboBox combo, IEnumerable<LookupItem> items)
     {
-        "CLIENTES" => 0,
-        "FORNECEDORES" => 1,
-        "TRANSPORTADORAS" => 2,
-        "FUNCIONARIOS" or "RHFUNCIONARIOCADASTRO" => 3,
-        _ => 4,
+        var chosen = Grids.Id(combo);
+        var loaded = items.ToList();
+        combo.Items.Clear();
+        combo.Items.AddRange([.. loaded]);
+        Grids.Select(combo, chosen);
+    }
+
+    private static void Put(ComboBox combo, IEnumerable<LookupItem> items, int id)
+    {
+        combo.Items.Clear();
+        combo.Items.AddRange([.. items]);
+        Grids.Select(combo, id);
+    }
+
+    private string Table => cboCadastro.SelectedItem is LookupItem item ? Registers[item.Id].Table : "";
+
+    private static int RegisterOf(string table) => table.Trim().ToUpperInvariant() switch
+    {
+        "CLIENTES" => 1,
+        "FORNECEDORES" => 2,
+        "TRANSPORTADORAS" => 3,
+        "FUNCIONARIOS" or "RHFUNCIONARIOCADASTRO" => 4,
+        _ => 0,
     };
-
-    private void Show(TitleData t)
-    {
-        _payable.Checked = t.Payable;
-        _receivable.Checked = !t.Payable;
-        _issued.Value = t.Issued.ToDateTime(TimeOnly.MinValue);
-        _due.Value = t.Due.ToDateTime(TimeOnly.MinValue);
-        _invoice.Text = t.InvoiceNumber;
-        _invoiceValue.Text = Money(t.InvoiceValue);
-        _number.Text = t.Number;
-        _value.Text = Money(t.Value);
-        _table.SelectedIndex = t.Id == 0 ? 0 : PartyIndex(t.PartyTable);
-        if (t.PartyId != 0)
-        {
-            var item = new LookupItem(t.PartyId, t.PartyName);
-            _party.DisplayMember = nameof(LookupItem.Text);
-            _party.Items.Add(item);
-            _party.SelectedItem = item;
-        }
-        else
-        {
-            _party.Text = t.PartyName;
-        }
-
-        _taxId.Text = t.PartyTaxId;
-        Grids.Select(_type, t.DocumentTypeId);
-        Grids.Select(_account, t.AccountId);
-        Grids.Select(_centre, t.CostCentreId);
-        Grids.Select(_chart, t.ChartId);
-        Grids.Select(_bank, t.BankId);
-        Grids.Select(_settlementAccount, t.SettlementAccountId);
-        _bankNumber.Text = t.BankNumber;
-        _line.Text = t.DigitableLine;
-        _fine.Text = t.Fine;
-        _interest.Text = t.Interest;
-        _protest.Text = t.ProtestDays.ToString(CultureInfo.InvariantCulture);
-        _addition.Text = Money(t.Addition);
-        _rebate.Text = Money(t.Rebate);
-        _deduction.Text = Money(t.Deduction);
-        _late.Text = Money(t.LateCharges);
-        _charged.Text = Money(t.Id == 0 ? t.Value : t.Charged);
-        _notes.Text = t.Notes;
-        _settled.Checked = t.SettledOn is not null;
-        _settledOn.Value = (t.SettledOn ?? DateOnly.FromDateTime(DateTime.Today)).ToDateTime(TimeOnly.MinValue);
-        _settledOn.Enabled = _settlementAccount.Enabled = _settled.Checked;
-    }
 
     private void FillParties()
     {
-        var typed = _party.Text;
-        var found = _titles.Parties(Table, typed);
-        _party.Items.Clear();
-        _party.DisplayMember = nameof(LookupItem.Text);
-        foreach (var item in found)
+        if (cboCadastro.SelectedItem is null)
         {
-            _party.Items.Add(item);
+            Messages.Info("Selecione um tipo de cadastro.");
+            return;
         }
 
-        _party.Text = typed;
+        var typed = cboNome.Text;
+        var found = _services.Titles.Parties(Table, typed);
+        cboNome.Items.Clear();
+        cboNome.Items.AddRange([.. found]);
+        cboNome.Text = typed;
+    }
+
+    // As VB6, the account brings its fine, interest, bank and protest period.
+    private void AccountChosen()
+    {
+        if (!IsEditing || _loading || Grids.Id(cboConta) is var id && id == 0 ||
+            _services.Rows.Get("financeiroconta", Grids.Id(cboConta)) is not { } account)
+        {
+            return;
+        }
+
+        txtMulta.Text = account.GetValueOrDefault("Multa") is { Length: > 0 } fine ? fine : "0";
+        txtJuros.Text = account.GetValueOrDefault("Juros") is { Length: > 0 } interest ? interest : "0";
+        txtDiasProtesto.Text = account.GetValueOrDefault("DiasProtesto") is { Length: > 0 } days ? days : "0";
+        var bank = int.TryParse(account.GetValueOrDefault("Banco"), out var code) ? code : 0;
+        Put(cboBanco, Numbered(_services.Titles.Lists().Banks), bank);
     }
 
     // As VB6, settling fills in the fine and interest due on the payment date.
     private void SettlementChanged()
     {
-        _settledOn.Enabled = _settlementAccount.Enabled = _settled.Checked;
+        dtpQuitacao.Enabled = cboContaQuitacao.Enabled = IsEditing && chkQuitado.Checked;
+        if (!IsEditing || _loading)
+        {
+            return;
+        }
+
         try
         {
-            if (_settled.Checked)
+            var late = chkQuitado.Checked
+                ? TitleRules.Late(
+                    Number(txtVlDuplicata), Day(dtpVencimento), Day(dtpQuitacao), txtMulta.Text, txtJuros.Text, 0, 0, 0)
+                : new LateAmounts(0, 0, 0, 0, 0);
+            txtMultaMora.Text = Money(late.Fine + late.Interest);
+            if (chkQuitado.Checked && Grids.Id(cboContaQuitacao) == 0)
             {
-                var late = TitleRules.Late(
-                    Number(_value), DateOnly.FromDateTime(_due.Value), DateOnly.FromDateTime(_settledOn.Value),
-                    _fine.Text, _interest.Text, 0, 0, 0);
-                _late.Text = Money(late.Fine + late.Interest);
-                if (_settlementAccount.SelectedIndex <= 0)
-                {
-                    Grids.Select(_settlementAccount, Grids.Id(_account));
-                }
-            }
-            else
-            {
-                _late.Text = Money(0);
+                Put(cboContaQuitacao, AccountItems(), Grids.Id(cboConta));
             }
 
             Recalculate();
@@ -238,9 +231,16 @@ internal sealed class TitleForm : Form
 
     private void Recalculate()
     {
+        if (!IsEditing || _loading)
+        {
+            return;
+        }
+
         try
         {
-            _charged.Text = Money(Number(_value) + Number(_addition) + Number(_late) - Number(_rebate) - Number(_deduction));
+            txtVlCobrado.Text = Money(
+                Number(txtVlDuplicata) + Number(txtAcrescimo) + Number(txtMultaMora) - Number(txtAbatimento) -
+                Number(txtDeducoes));
         }
         catch (IssueException problem)
         {
@@ -248,54 +248,261 @@ internal sealed class TitleForm : Form
         }
     }
 
-    private void Save()
+    private static string Money(decimal value) => value.ToString("#,##0.00", Brazil);
+
+    private static decimal Stored(string value) =>
+        decimal.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var number) ? number : 0;
+
+    private static decimal Number(TextBox box)
     {
+        var text = box.Text.Replace("R$", "").Trim();
+        if (text == "")
+        {
+            return 0;
+        }
+
+        return decimal.TryParse(text, NumberStyles.Number, Brazil, out var value)
+            ? value
+            : throw new IssueException($"Valor inválido: {box.Text}");
+    }
+
+    private static DateOnly Day(DateTimePicker picker) => DateOnly.FromDateTime(picker.Value);
+
+    private static void SetDay(DateTimePicker picker, string value) =>
+        picker.Value = DateTime.TryParse(value, CultureInfo.InvariantCulture, out var day) ? day : DateTime.Today;
+
+    protected override SearchResult Search(string? column, string text, SearchMode mode) =>
+        Admin.RowForm.Find(
+            _services.Rows.Rows(Titles), ["Id", "Nome", "NumDuplicata", "Vencimento", "VlDuplicata"], column, text, mode);
+
+    protected override bool Display(int id)
+    {
+        if (_services.Titles.Find(id) is not { } row)
+        {
+            return false;
+        }
+
+        int Whole(string column) => int.TryParse(row[column], out var number) ? number : 0;
+        _loading = true;
         try
         {
-            var chart = (_chart.SelectedItem as LookupItem)?.Text ?? "";
-            var open = chart.LastIndexOf('(');
-            var table = _table.SelectedIndex == PartyIndex(_loaded.PartyTable) && _loaded.Id != 0
-                ? _loaded.PartyTable
-                : Table;
-            var title = new TitleData
+            (_row, CurrentId) = (row, id);
+            optContas_0.Checked = row["ContaPR"] == "P";
+            optContas_1.Checked = row["ContaPR"] != "P";
+            var register = RegisterOf(row["Tabela"]);
+            Put(cboCadastro, RegisterItems(), register);
+            var party = Whole("idSacado");
+            cboNome.Items.Clear();
+            if (party != 0)
             {
-                Id = _id,
-                Payable = _payable.Checked,
-                Issued = DateOnly.FromDateTime(_issued.Value),
-                Due = DateOnly.FromDateTime(_due.Value),
-                InvoiceNumber = _invoice.Text,
-                InvoiceValue = Number(_invoiceValue),
-                Number = _number.Text,
-                Value = Number(_value),
-                PartyTable = table,
-                PartyId = table == "" ? 0 : (_party.SelectedItem as LookupItem)?.Id ?? 0,
-                PartyName = _party.Text,
-                PartyTaxId = _taxId.Text,
-                AccountId = Grids.Id(_account),
-                CostCentreId = Grids.Id(_centre),
-                DocumentTypeId = Grids.Id(_type),
-                ChartId = Grids.Id(_chart),
-                ChartCode = open >= 0 ? chart[(open + 1)..].TrimEnd(')') : "",
-                DigitableLine = _line.Text,
-                BankNumber = _bankNumber.Text,
-                Fine = _fine.Text,
-                Interest = _interest.Text,
-                ProtestDays = int.TryParse(_protest.Text, out var days) ? days : 0,
-                BankId = Grids.Id(_bank),
-                Addition = Number(_addition),
-                Rebate = Number(_rebate),
-                Deduction = Number(_deduction),
-                LateCharges = Number(_late),
-                Notes = _notes.Text,
-                SettledOn = _settled.Checked ? DateOnly.FromDateTime(_settledOn.Value) : null,
-                SettlementAccountId = Grids.Id(_settlementAccount),
-            };
-            _titles.Save(title with { Charged = TitleRules.Charged(title) });
-            DialogResult = DialogResult.OK;
+                Put(cboNome, [new LookupItem(party, row["Nome"])], party);
+            }
+            else
+            {
+                cboNome.Text = row["Nome"];
+            }
+
+            txtDoc.Text = row["CNPJ"];
+            SetDay(dtpEmissao, row["Emissao"]);
+            SetDay(dtpVencimento, row["Vencimento"]);
+            txtNumFatura.Text = row["NumFatura"];
+            txtVlFatura.Text = Money(Stored(row["VlFatura"]));
+            txtNumDuplicata.Text = row["NumDuplicata"];
+            txtVlDuplicata.Text = Money(Stored(row["VlDuplicata"]));
+            txtNossoNumero.Text = row["NossoNumero"];
+            txtLinhaDigitavel.Text = row["LinhaDigitavel"];
+            txtMulta.Text = row["Multa"];
+            txtJuros.Text = row["Juros"];
+            txtDiasProtesto.Text = row["DiasProtesto"];
+            Put(cboConta, AccountItems(), Whole("Conta"));
+            Put(cboCentroCustos, Numbered(_services.Titles.Lists().CostCentres), Whole("CentroCusto"));
+            Put(cboDocumento, Numbered(_services.Titles.Lists().DocumentTypes), Whole("TpDocumento"));
+            Put(cboPlanoContas, ChartItems(), Whole("PlanoContas"));
+            Put(cboBanco, Numbered(_services.Titles.Lists().Banks), Whole("IdBanco"));
+            txtAcrescimo.Text = Money(Stored(row["Acrescimo"]));
+            txtAbatimento.Text = Money(Stored(row["Abatimento"]));
+            txtDeducoes.Text = Money(Stored(row["Deducoes"]));
+            txtMultaMora.Text = Money(Stored(row["MultaMora"]));
+            txtVlCobrado.Text = Money(Stored(row["VlCobrado"]));
+            txtObs.Text = row["Obs"];
+            chkQuitado.Checked = row["DataQuitacao"] != "";
+            SetDay(dtpQuitacao, row["DataQuitacao"]);
+            Put(cboContaQuitacao, AccountItems(), Whole("IdContaQuitacao"));
+        }
+        finally
+        {
+            _loading = false;
+        }
+
+        return true;
+    }
+
+    // What the base class does not clear.
+    private void Reset()
+    {
+        _loading = true;
+        _row = null;
+        optContas_0.Checked = optContas_1.Checked = false;
+        dtpEmissao.Value = dtpVencimento.Value = dtpQuitacao.Value = DateTime.Today;
+        _loading = false;
+        ShowKind();
+    }
+
+    protected override void Prepare()
+    {
+        Reset();
+        _loading = true;
+        optContas_1.Checked = true;
+        Put(cboCadastro, RegisterItems(), 1);
+        _loading = false;
+        txtDoc.Enabled = true;
+    }
+
+    protected override void OnSearch()
+    {
+        base.OnSearch();
+        if (CurrentId == 0)
+        {
+            Reset();
+        }
+    }
+
+    protected override void OnCancel()
+    {
+        base.OnCancel();
+        Reset();
+    }
+
+    protected override void OnEdit()
+    {
+        if (CurrentId != 0 && Settled && !Messages.Confirm(
+            "Documento já esta QUITADO!\nA reabertura gerará um estorno no movimento da conta na qual foi feito o " +
+            "lançamento de quitação.\n\nDeseja reabrir e alterar assim mesmo?"))
+        {
+            return;
+        }
+
+        base.OnEdit();
+    }
+
+    protected override void OnDelete()
+    {
+        if (CurrentId != 0 && Settled)
+        {
+            Messages.Info("Título quitado. Retire a quitação antes de excluir.");
+            return;
+        }
+
+        base.OnDelete();
+        if (CurrentId == 0)
+        {
+            Reset();
+        }
+    }
+
+    protected override void DeleteRecord(int id) => _services.Titles.Delete(id);
+
+    // The copy is open: unlike VB6, the settlement of the original is left alone.
+    private void Clone()
+    {
+        if (CurrentId == 0)
+        {
+            Messages.Info("Selecione um Registro.");
+            return;
+        }
+
+        if (!_permissions.Create)
+        {
+            Messages.Error("Acesso NEGADO!");
+            return;
+        }
+
+        if (!Messages.Confirm("Deseja realmente CLONAR esta fatura?"))
+        {
+            return;
+        }
+
+        _loading = true;
+        (_row, CurrentId) = (null, 0);
+        chkQuitado.Checked = false;
+        txtMultaMora.Text = Money(0);
+        _loading = false;
+        SetEditing(true);
+        Recalculate();
+    }
+
+    protected override void OnPrint()
+    {
+        if (CurrentId == 0)
+        {
+            return;
+        }
+
+        try
+        {
+            TitleDocuments.Print(this, _services, CurrentId, DateOnly.FromDateTime(DateTime.Today));
         }
         catch (IssueException problem)
         {
             Messages.Info(problem.Message);
         }
+    }
+
+    protected override bool TrySave()
+    {
+        try
+        {
+            var chart = Grids.Id(cboPlanoContas);
+            // The stored spelling of the register is kept while it is the same one.
+            var table = _row is not null && Grids.Id(cboCadastro) == RegisterOf(_row["Tabela"]) ? _row["Tabela"] : Table;
+            var title = new TitleData
+            {
+                Id = CurrentId,
+                Payable = optContas_0.Checked,
+                Issued = Day(dtpEmissao),
+                Due = Day(dtpVencimento),
+                InvoiceNumber = txtNumFatura.Text,
+                InvoiceValue = Number(txtVlFatura),
+                Number = txtNumDuplicata.Text,
+                Value = Number(txtVlDuplicata),
+                PartyTable = table,
+                PartyId = table == "" ? 0 : (cboNome.SelectedItem as LookupItem)?.Id ?? 0,
+                PartyName = cboNome.Text,
+                PartyTaxId = txtDoc.Text,
+                AccountId = Grids.Id(cboConta),
+                CostCentreId = Grids.Id(cboCentroCustos),
+                DocumentTypeId = Grids.Id(cboDocumento),
+                ChartId = chart,
+                ChartCode = _chartCodes.GetValueOrDefault(chart, ""),
+                DigitableLine = txtLinhaDigitavel.Text,
+                BankNumber = txtNossoNumero.Text,
+                Fine = txtMulta.Text,
+                Interest = txtJuros.Text,
+                ProtestDays = int.TryParse(txtDiasProtesto.Text, out var days) ? days : 0,
+                BankId = Grids.Id(cboBanco),
+                Addition = Number(txtAcrescimo),
+                Rebate = Number(txtAbatimento),
+                Deduction = Number(txtDeducoes),
+                LateCharges = Number(txtMultaMora),
+                Notes = txtObs.Text,
+                SettledOn = chkQuitado.Checked ? Day(dtpQuitacao) : null,
+                SettlementAccountId = Grids.Id(cboContaQuitacao),
+            };
+            CurrentId = _services.Titles.Save(title with { Charged = TitleRules.Charged(title) });
+            return true;
+        }
+        catch (IssueException problem)
+        {
+            Messages.Info(problem.Message);
+            return false;
+        }
+    }
+
+    protected override void OnEditingChanged()
+    {
+        base.OnEditingChanged();
+        optContas_0.Enabled = optContas_1.Enabled = IsEditing;
+        dtpEmissao.Enabled = dtpVencimento.Enabled = IsEditing;
+        dtpQuitacao.Enabled = cboContaQuitacao.Enabled = IsEditing && chkQuitado.Checked;
     }
 }

@@ -63,10 +63,52 @@ public sealed class TitleRepository(Database database, Session session) : ITitle
                 "%" + filter.Document.Trim() + "%");
         }
 
+        if (filter.Fixed != "")
+        {
+            Where("FixoVariavel = @fixed", "@fixed", filter.Fixed);
+        }
+
+        void AnyOf(string prefix, string column, IEnumerable<object> values, string operation = "=")
+        {
+            var alternatives = values.Select((value, i) =>
+            {
+                parameters.Add(($"@{prefix}{i}", value));
+                return $"{column} {operation} @{prefix}{i}";
+            }).ToList();
+            if (alternatives.Count > 0)
+            {
+                conditions.Add($"({string.Join(" OR ", alternatives)})");
+            }
+        }
+
+        AnyOf("type", "TpDocumento", filter.DocumentTypes.Cast<object>());
+        AnyOf("centre", "CentroCusto", filter.CostCentres.Cast<object>());
+        AnyOf("chart", "PlanoContasCodigo", filter.ChartCodes.Select(c => (object)(c + "%")), "LIKE");
+        AnyOf("party", "Nome", filter.Names);
+        if (filter.ValueFrom is { } least)
+        {
+            Where("CAST(VlDuplicata AS DECIMAL(15,2)) >= @least", "@least", least);
+        }
+
+        if (filter.ValueTo is { } most)
+        {
+            Where("CAST(VlDuplicata AS DECIMAL(15,2)) <= @most", "@most", most);
+        }
+
+        if (filter.BankNumber.Trim() != "")
+        {
+            Where("NossoNumero LIKE @bank", "@bank", "%" + filter.BankNumber.Trim() + "%");
+        }
+
         return database.Query(
             $"SELECT * FROM {Titles} WHERE {string.Join(" AND ", conditions)} ORDER BY {column}, Id LIMIT {limit}",
             NfeRepository.ReadRow, [.. parameters]);
     }
+
+    public IReadOnlyList<string> Names(string text, bool anywhere) => database.Query(
+        $"SELECT DISTINCT Nome FROM {Titles} WHERE Id_Empresa = @company AND Nome LIKE @text ORDER BY Nome",
+        r => Convert.ToString(r.GetValue(0)) ?? "",
+        Company, ("@text", (anywhere ? "%" : "") + text.Trim() + "%"));
 
     public NfeRow? Find(int id) => database.Query(
         $"SELECT * FROM {Titles} WHERE Id_Empresa = @company AND Id = @id",

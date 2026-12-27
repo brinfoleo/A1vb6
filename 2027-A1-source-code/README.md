@@ -43,7 +43,7 @@ screen: **nobody has yet used these screens by hand**, apart from the first regi
 | NF-e events | Read returns, cancel, correction letter, void numbers, delete | Database effects; nothing sent to SEFAZ |
 | Purchase invoices | Import the supplier XML: stock and payables; delete | Save and delete with a made-up XML |
 | Invoice types | Same layout as VB6, with the CFOP table and cloning | Screen driven with in-memory data; not against MySQL |
-| Payables and receivables | Search, edit, settle, batch settlement, cash book | Save, settle, reopen, post |
+| Payables and receivables | Financial manager, filter and title screen laid out as in VB6; batch settlement, cash book | Save, settle, reopen, post; the new screens only with in-memory data, their queries not against MySQL |
 | Recurring titles | Editor; this month's titles created at sign-in | Generation |
 | Boletos (Banco do Brasil, Bradesco) | Codes and A4 printing | 668 of 1,000 stored slips identical (see below) |
 | Stock | Manager, manual movements, Kardex | Movement and Kardex; no kits exist to test |
@@ -170,6 +170,10 @@ NF-e:
 Finance, stock and payroll:
 
 - A settled title cannot be deleted; reopen it first.
+- Cloning a settled title leaves the original settled and opens the copy unsettled. VB6 offers to reverse the
+  original's entry on the account.
+- Printing a document of type "Duplicata" and "Manutenção da Tabela" are not available yet.
+- The financial manager also exports CSV. Its printed lists are new, and its chart is drawn without a scale.
 - A manual stock movement of type "NENHUM" is refused; VB6 subtracts the quantity.
 - A recurring title is not created twice when its weekend date falls in the month before, or when the one
   already there was registered at the bank.

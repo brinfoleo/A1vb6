@@ -30,6 +30,10 @@ TYPES = {
     "MSFlexGrid": "DataGridView",
     "OptionButton": "RadioButton",
     "DTPicker": "DateTimePicker",
+    "PictureBox": "PictureBox",
+    "TreeView": "TreeView",
+    # The only VB6 ListBox in these screens has the check box style.
+    "ListBox": "CheckedListBox",
 }
 
 
@@ -132,6 +136,9 @@ class Generator:
             vb_name = f"{vb_name}_{number(node, 'Index')}"
         name = self.field(vb_name)
         type_name = TYPES[kind]
+        # Only a VB6 list box of style 1 has check boxes.
+        if kind == "ListBox" and number(node, "Style") != 1:
+            type_name = "ListBox"
         self.fields.append((type_name, name))
 
         left = number(node, "Left")
@@ -171,6 +178,10 @@ class Generator:
                 lines.append(f"{name}.Multiline = true;")
         if kind == "ComboBox" and number(node, "Style") == 2:
             lines.append(f"{name}.DropDownStyle = ComboBoxStyle.DropDownList;")
+        if kind == "TextBox" and number(node, "Alignment") == 1:
+            lines.append(f"{name}.TextAlign = HorizontalAlignment.Right;")
+        if node["props"].get("Visible", "").startswith("0"):
+            lines.append(f"{name}.Visible = false;")
         self.body.append((name, type_name, lines, parent))
 
         if kind == "SSTab":

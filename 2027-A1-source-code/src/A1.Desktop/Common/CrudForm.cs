@@ -63,9 +63,14 @@ internal class CrudForm : Form
     }
 
     /// <summary>A button a screen has besides the usual ones. Not available while editing.</summary>
-    protected void AddToolbarButton(string icon, string tooltip, Action action)
+    protected void AddToolbarButton(string icon, string tooltip, Action action, bool beforeSearch = false)
     {
         var button = Button(icon, tooltip, action);
+        if (beforeSearch)
+        {
+            _toolbar.Items.Insert(_toolbar.Items.IndexOf(_search), button);
+        }
+
         _extra.Add(button);
         button.Enabled = !IsEditing;
     }

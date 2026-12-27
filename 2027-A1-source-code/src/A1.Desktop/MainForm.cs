@@ -80,8 +80,8 @@ internal sealed class MainForm : Form
                     Screen("CFOPs", s => new CfopForm(s)))),
             SubMenu("&Sistema",
                 Screen("Configurações", s => new A1.Desktop.Admin.SettingsForm(s)), Pending("Usuários Conectados"), Pending("Importar e Exportar Dados"),
-                Pending("Backup"), SubMenu("Usuário / Grupo de Usuários", Screen("Usuários", s => new A1.Desktop.Admin.UsersForm(s)),
-                    Screen("Grupos e Permissões", s => new A1.Desktop.Admin.GroupsForm(s)))),
+                Pending("Backup"), SubMenu("Usuário / Grupo de Usuários", Screen("Usuários", s => new A1.Desktop.Admin.UserManagerForm(s)),
+                    Screen("Grupos e Permissões", s => new A1.Desktop.Admin.UserManagerForm(s, groups: true)))),
         ]);
         MainMenuStrip = menu;
         Controls.Add(menu);

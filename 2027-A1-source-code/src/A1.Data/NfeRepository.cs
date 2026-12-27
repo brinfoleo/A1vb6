@@ -9,16 +9,60 @@ public sealed class NfeRepository(Database database, Session session) : INfeRepo
 {
     private (string, object?) Company => ("@company", session.CompanyId);
 
-    public IReadOnlyList<NfeSummary> Latest(string number, int limit) => database.Query(
-        "SELECT Id, ide_nNF, ide_serie, ide_dEmi, dest_xNome, total_vNF, StatusNFe, canc_Status, IdNFe, ide_tpAmb " +
-        "FROM faturamentonfe WHERE Id_Empresa = @company AND (@number = '' OR CAST(ide_nNF AS UNSIGNED) = @number) " +
-        $"ORDER BY Id DESC LIMIT {limit}",
-        r => new NfeSummary(
-            r.Number("Id"), r.Text("ide_nNF"), r.Text("ide_serie"), r.Date("ide_dEmi")?.ToString("dd/MM/yyyy") ?? "",
-            r.Text("dest_xNome"), r.Text("total_vNF"),
-            r.Text("canc_Status") == "" ? r.Text("StatusNFe") : r.Text("canc_Status"),
-            r.Text("IdNFe"), r.Text("ide_tpAmb") == "1"),
-        Company, ("@number", number.Trim()));
+    public IReadOnlyList<NfeSummary> List(NfeListFilter filter)
+    {
+        // As VB6 filters: by date the box only restricts when ticked, by number it is matched either way.
+        var (where, order) = filter.By switch
+        {
+            NfeListBy.IssueDate => (
+                "n.ide_dEmi >= @from AND n.ide_dEmi <= @to" + (filter.SentOnly ? " AND n.EnvioRF = 1" : ""),
+                "CAST(n.ide_nNF AS UNSIGNED)"),
+            NfeListBy.Number => (
+                "n.EnvioRF = @sent AND CAST(n.ide_nNF AS UNSIGNED) BETWEEN @first AND @last",
+                "CAST(n.ide_nNF AS UNSIGNED)"),
+            _ => ("n.dest_xNome = @recipient", "n.Id LIMIT 100"),
+        };
+
+        return database.Query(
+            "SELECT n.Id, n.ide_nNF, n.IdNFe, n.nProt, n.ide_dEmi, n.dest_idDest, n.dest_xNome, n.EnvioRF, n.cStat, " +
+            "n.StatusNFe, n.canc_Status, n.canc_xJust, n.canc_nProt, n.inut_nProt, n.ide_tpAmb, u.Usu_Login " +
+            "FROM faturamentonfe n LEFT JOIN usugerenciador u ON u.Id = n.UsuID " +
+            $"WHERE n.Id_Empresa = @company AND {where} ORDER BY {order}",
+            Summary,
+            Company, ("@from", filter.From.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)),
+            ("@to", filter.To.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)),
+            ("@sent", filter.SentOnly ? 1 : 0), ("@first", filter.FirstNumber), ("@last", filter.LastNumber),
+            ("@recipient", filter.Recipient));
+    }
+
+    private static NfeSummary Summary(MySqlDataReader r)
+    {
+        var sent = r.Text("EnvioRF") is "1" or "True";
+        var protocol = r.Text("nProt").Trim();
+        var status = r.Text("canc_Status") != "" ? r.Text("canc_Status")
+            : !sent ? "*** NFe não enviada a Receita Federal ***"
+            : r.Text("StatusNFe") == "" ? "Aguardando..."
+            : $"{r.Text("cStat")} - {r.Text("StatusNFe")}";
+        var awaits = sent && protocol == "" && r.Text("inut_nProt") == ""
+            || r.Text("canc_xJust") != "" && r.Text("canc_nProt") == ""
+            || sent && r.Text("cStat") == "";
+
+        return new NfeSummary(
+            r.Number("Id"), r.Text("ide_nNF"), r.Text("IdNFe"), protocol,
+            r.Date("ide_dEmi"),
+            $"{(int.TryParse(r.Text("dest_idDest"), out var id) ? id : 0):00000} - {r.Text("dest_xNome")}",
+            status, r.Text("Usu_Login").ToUpperInvariant(), r.Text("ide_tpAmb") == "1", sent, awaits);
+    }
+
+    public IReadOnlyList<string> Recipients(string prefix) => database.Query(
+        "SELECT DISTINCT dest_xNome FROM faturamentonfe WHERE Id_Empresa = @company AND dest_xNome LIKE @prefix " +
+        "ORDER BY dest_xNome",
+        r => r.Text("dest_xNome"), Company, ("@prefix", prefix.Trim() + "%"));
+
+    public IReadOnlyList<string> EmailLog(string accessKey) => database.Query(
+        "SELECT CAST(DtHr AS CHAR) AS DtHr, Status FROM faturamentonfesendmail " +
+        "WHERE Id_Empresa = @company AND IdNFe = @key",
+        r => $"{r.Text("DtHr")} - {r.Text("Status").ToLowerInvariant()}", Company, ("@key", accessKey));
 
     public NfeDocument? Load(string accessKey)
     {

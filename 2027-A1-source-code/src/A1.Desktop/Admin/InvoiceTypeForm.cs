@@ -5,153 +5,251 @@ using A1.Desktop.Common;
 namespace A1.Desktop.Admin;
 
 /// <summary>Tipo de Nota Fiscal and its CFOP table, migrated from the VB6 formFaturamentoTipoNotaFiscal.</summary>
-internal sealed class InvoiceTypeForm : EditorForm
+internal sealed partial class InvoiceTypeForm : RowForm
 {
     private const string Lines = "faturamentotiponotafiscalcfop";
 
-    public InvoiceTypeForm(Services services) : this(services, CfopGrid()) { }
+    /// <summary>A line of the CFOP table; the identifier is zero until it is saved.</summary>
+    private sealed record Line(int Id, string Situacao, string CST, string CFOP, string ICMS, string ICMSST);
 
-    private InvoiceTypeForm(Services services, DataGridView grid) : base(services, new(
-        "Faturamento - Tipo de Nota Fiscal", "faturamentotiponotafiscal", "formFaturamentoTipoNotaFiscal", Fields(services))
+    public InvoiceTypeForm(Services services) : base(services, "faturamentotiponotafiscal")
     {
-        Describe = r => $"{r["Id"]} - {r["Descricao"]}",
-        Validate = v => v["Descricao"].Trim() == "" || v["Serie"].Trim() == "" || v["Modelo"].Trim() == ""
-            ? "Informe descrição, modelo e série." : null,
-        Extra = Extra(services, grid),
-    })
-    {
+        InitializeComponent();
+        MapFields();
+        Unmap(txtID, txtCFOP, cboSituacao, cboICMSCST, chkCalcICMS, chkCalcICMSST);
+        DigitsOnly(txtID, txtModelo, txtCFOP);
+        ConfigureCombos();
+        ConfigureLines();
+        BindTaxId(txtID);
+        AddToolbarButton("clone", "Clonar", Clone, beforeSearch: true);
+        AddToolbarButton("maintenance", "Manutenção da Tabela", Messages.NotMigrated);
+        Initialise(services.Permissions.For("formFaturamentoTipoNotaFiscal"));
     }
 
-    private static DataGridView CfopGrid()
+    protected override string RecordKind => "tipo de nota fiscal";
+
+    protected override string DeletionDetails => $"ID: {CurrentId}\nDescrição: {txtDescricao.Text}";
+
+    // The VB6 screen has the button but nothing behind it.
+    protected override void OnPrint() { }
+
+    protected override void Prepare() => txtID.Enabled = false;
+
+    protected override int? FindIdByTaxId(string taxId) =>
+        int.TryParse(taxId, out var id) && Services.Rows.Get(TableName, id) is not null ? id : null;
+
+    protected override SearchResult Search(string? column, string text, SearchMode mode) =>
+        Find(Services.Rows.Rows(TableName), ["Id", "Descricao", "Serie", "Modelo"], column, text, mode);
+
+    protected override string? Problem() =>
+        txtDescricao.Text.Trim() == "" ? "O campo Descrição é obrigatorio!" :
+        txtSerie.Text.Trim() == "" || txtModelo.Text.Trim() == "" ? "Informe o modelo e a série." :
+        ReadField(cboCSTPIS) == "" || ReadField(cboCSTCOFINS) == "" ? "Os campos PIS/COFINS são obrigatorios!" :
+        ReadField(cboModBC) == "" || ReadField(cboModBCST) == ""
+            ? "Os campos MODALIDADE DE BASE DE CALCULO são obrigatorios!" : null;
+
+    // Without payables and receivables there is no account to post to.
+    protected override void AddValues(IDictionary<string, string> values)
     {
-        var grid = new DataGridView
+        if (!chkMovContasPR.Checked)
         {
-            RowHeadersVisible = true, BackgroundColor = SystemColors.Window, AllowUserToAddRows = true,
-        };
-        foreach (var (column, title, width) in new[]
+            values["Conta"] = values["TpDocumento"] = values["CentroCusto"] = values["PlanoContas"] = "0";
+        }
+    }
+
+    protected override void ShowValues(IReadOnlyDictionary<string, string> row)
+    {
+        txtID.Text = row["Id"];
+        msfgCFOP.Rows.Clear();
+        foreach (var line in Stored(CurrentId))
         {
-            ("Situacao", "Situação (0 dentro / 1 fora)", 150), ("CST", "CST", 60), ("CFOP", "CFOP", 70),
-            ("ICMS", "Calcula ICMS (0/1)", 110), ("ICMSST", "Calcula ICMS-ST (0/1)", 130),
-        })
+            Put(msfgCFOP.Rows.Add(), new Line(
+                Number(line["Id"]), line["Situacao"], line["CST"], line["CFOP"], line["ICMS"], line["ICMSST"]));
+        }
+    }
+
+    protected override void SaveLines(int id)
+    {
+        var stored = Stored(id).ToDictionary(l => Number(l["Id"]));
+        var lines = msfgCFOP.Rows.Cast<DataGridViewRow>().Select(r => (Line)r.Tag!).ToList();
+        foreach (var removed in stored.Keys.Except(lines.Select(l => l.Id)).ToList())
         {
-            grid.Columns[grid.Columns.Add(column, title)].Width = width;
+            Services.Rows.Delete(Lines, removed);
         }
 
-        return grid;
-    }
-
-    private static EditorExtra Extra(Services services, DataGridView grid)
-    {
-        var store = services.Rows;
-        string Cell(DataGridViewRow row, string column) => Convert.ToString(row.Cells[column].Value)?.Trim() ?? "";
-        IReadOnlyList<IReadOnlyDictionary<string, string>> Stored(int id) =>
-            store.Rows(Lines, "Id", false, id, "idTipoNotaFiscal");
-
-        void Delete(int id)
+        foreach (var line in lines)
         {
-            foreach (var line in Stored(id))
+            var old = stored.GetValueOrDefault(line.Id);
+            var values = new (string Column, string Value)[]
+                {
+                    ("Situacao", line.Situacao), ("CST", line.CST), ("CFOP", line.CFOP), ("ICMS", line.ICMS),
+                    ("ICMSST", line.ICMSST),
+                }
+                .Where(v => old is null || old[v.Column] != v.Value)
+                .Select(v => new ColumnValue(v.Column, v.Value))
+                .ToList();
+            if (old is null)
             {
-                store.Delete(Lines, int.Parse(line["Id"], CultureInfo.InvariantCulture));
+                values.Add(new ColumnValue("idTipoNotaFiscal", id.ToString(CultureInfo.InvariantCulture)));
+            }
+
+            if (values.Count > 0)
+            {
+                Services.Rows.Save(Lines, old is null ? 0 : line.Id, values);
             }
         }
-
-        return new EditorExtra(
-            "CFOP", grid,
-            Load: id =>
-            {
-                grid.Rows.Clear();
-                foreach (var line in id == 0 ? [] : Stored(id))
-                {
-                    var index = grid.Rows.Add(
-                        line["Situacao"], line["CST"], line["CFOP"], line["ICMS"], line["ICMSST"]);
-                    grid.Rows[index].Tag = line;
-                }
-            },
-            // Lines are updated in place, so an unchanged table is not rewritten.
-            Save: id =>
-            {
-                grid.EndEdit();
-                var kept = new HashSet<string>();
-                foreach (var row in grid.Rows.Cast<DataGridViewRow>().Where(r => !r.IsNewRow && Cell(r, "CFOP") != ""))
-                {
-                    var stored = row.Tag as IReadOnlyDictionary<string, string>;
-                    var values = new List<ColumnValue>();
-                    foreach (var column in new[] { "Situacao", "CST", "CFOP", "ICMS", "ICMSST" })
-                    {
-                        if (stored is null || stored[column] != Cell(row, column))
-                        {
-                            values.Add(new ColumnValue(column, Cell(row, column)));
-                        }
-                    }
-
-                    if (stored is null)
-                    {
-                        values.Add(new ColumnValue("idTipoNotaFiscal", id.ToString(CultureInfo.InvariantCulture)));
-                    }
-                    else
-                    {
-                        kept.Add(stored["Id"]);
-                    }
-
-                    if (values.Count > 0)
-                    {
-                        store.Save(Lines, stored is null ? 0 : int.Parse(stored["Id"], CultureInfo.InvariantCulture), values);
-                    }
-                }
-
-                foreach (var line in Stored(id).Where(l => !kept.Contains(l["Id"])))
-                {
-                    var isNew = grid.Rows.Cast<DataGridViewRow>().Any(r => r.Tag is null && !r.IsNewRow &&
-                        Cell(r, "CFOP") == line["CFOP"] && Cell(r, "CST") == line["CST"] && Cell(r, "Situacao") == line["Situacao"]);
-                    if (!isNew)
-                    {
-                        store.Delete(Lines, int.Parse(line["Id"], CultureInfo.InvariantCulture));
-                    }
-                }
-            },
-            Delete: Delete);
     }
 
-    private static List<EditorField> Fields(Services services)
+    protected override void DeleteRecord(int id)
     {
-        static EditorField Check(string column, string label, string tab) => new(column, label, EditorKind.Check, tab);
-        var cst = Lists.Fixed(
-            ("01", "01"), ("02", "02"), ("04", "04"), ("06", "06"), ("07", "07"), ("08", "08"), ("49", "49"), ("99", "99"));
-        const string Note = "Nota", Flow = "Movimentos", Print = "Impressão";
-        return
-        [
-            new("Descricao", "Descrição", EditorKind.Text, Note),
-            new("TipoNota", "Tipo", EditorKind.Choice, Note, Lists.Fixed(("0", "0 - Entrada"), ("1", "1 - Saída"))),
-            new("Modelo", "Modelo", EditorKind.Text, Note), new("Serie", "Série", EditorKind.Text, Note),
-            new("NumInicial", "Número inicial", EditorKind.Text, Note),
-            new("NaturezaOperacao", "Natureza da operação", EditorKind.Text, Note),
-            new("Finalidade", "Finalidade", EditorKind.Choice, Note, Lists.Fixed(
-                ("1", "1 - NF-e Normal"), ("2", "2 - NF-e Complementar"), ("3", "3 - NF-e de Ajuste"), ("4", "4 - NF-e de Devolução"))),
-            new("tpEmis", "Tipo de emissão", EditorKind.Text, Note),
-            new("ModBC", "Modalidade BC ICMS", EditorKind.Choice, Note, Lists.Fixed(
-                ("0", "0 - Margem de valor agregado"), ("1", "1 - Pauta"), ("2", "2 - Preço tabelado"), ("3", "3 - Valor da operação"))),
-            new("ModBCST", "Modalidade BC ICMS-ST", EditorKind.Choice, Note, Lists.Fixed(
-                ("0", "0 - Preço tabelado"), ("1", "1 - Lista negativa"), ("2", "2 - Lista positiva"), ("3", "3 - Lista neutra"),
-                ("4", "4 - Margem de valor agregado"), ("5", "5 - Pauta"))),
-            new("CSTPIS", "CST PIS", EditorKind.Choice, Note, cst), new("CSTCOFINS", "CST COFINS", EditorKind.Choice, Note, cst),
-            new("Obs", "Observações da nota", EditorKind.Multiline, Note),
-            Check("EnvioRF", "Enviar à Receita", Flow), Check("MovFisco", "Movimenta fisco", Flow),
-            Check("MovEstoque", "Movimenta estoque", Flow), Check("MovContasPR", "Movimenta financeiro", Flow),
-            Check("MovComissao", "Gera comissão", Flow), Check("ChaveAcessoRef", "Exige chave referenciada", Flow),
-            new("Conta", "Conta", EditorKind.Choice, Flow, Lists.Table(services, "financeiroconta", Lists.Numbered("Conta"))),
-            new("TpDocumento", "Tipo de documento", EditorKind.Choice, Flow,
-                Lists.Table(services, "financeirotipodocumento", Lists.Numbered("Descricao"))),
-            new("CentroCusto", "Centro de custos", EditorKind.Choice, Flow,
-                Lists.Table(services, "financeirocentrocustos", Lists.Numbered("Descricao"))),
-            new("PlanoContas", "Plano de contas", EditorKind.Choice, Flow, Lists.Chart(services)),
-            Check("ImprCampoFatura", "Imprimir campo fatura", Print), Check("ImprFatura", "Imprimir fatura", Print),
-            Check("ImprDataSaida", "Imprimir data de saída", Print), Check("ImprCampoObs", "Imprimir observações", Print),
-            Check("ImpBCICMS", "BC ICMS", Print), Check("ImpvICMS", "Valor ICMS", Print),
-            Check("ImpBCICMSST", "BC ICMS-ST", Print), Check("ImpvICMSST", "Valor ICMS-ST", Print),
-            Check("ImpvTotalProduto", "Total dos produtos", Print), Check("ImpvFrete", "Frete", Print),
-            Check("ImpvSeguro", "Seguro", Print), Check("ImpvDesconto", "Desconto", Print),
-            Check("ImpvOutrasDesp", "Outras despesas", Print), Check("ImpvIPI", "IPI", Print),
-            Check("ImpvTotalNota", "Total da nota", Print),
-        ];
+        foreach (var line in Stored(id))
+        {
+            Services.Rows.Delete(Lines, Number(line["Id"]));
+        }
+
+        base.DeleteRecord(id);
+    }
+
+    private static int Number(string value) => int.Parse(value, CultureInfo.InvariantCulture);
+
+    private IReadOnlyList<IReadOnlyDictionary<string, string>> Stored(int id) =>
+        Services.Rows.Rows(Lines, "Id", false, id, "idTipoNotaFiscal");
+
+    private void Clone()
+    {
+        if (CurrentId == 0)
+        {
+            Messages.Info("Selecione um Registro.");
+            return;
+        }
+
+        if (!Services.Permissions.For("formFaturamentoTipoNotaFiscal").Create)
+        {
+            Messages.Error("Acesso NEGADO!");
+            return;
+        }
+
+        CurrentId = 0;
+        foreach (DataGridViewRow row in msfgCFOP.Rows)
+        {
+            row.Tag = (Line)row.Tag! with { Id = 0 };
+        }
+
+        txtID.Clear();
+        SetEditing(true);
+        txtID.Enabled = false;
+    }
+
+    private void ConfigureCombos()
+    {
+        SetChoices(cboTipoNota, ("0", "0 - Entrada"), ("1", "1 - Saída"));
+        SetChoices(cboFinalidade,
+            ("1", "1 - NF-e Normal"), ("2", "2 - NF-e Complementar"), ("3", "3 - NF-e de Ajuste"),
+            ("4", "4 - NF-e de Devolução"));
+        // Spelt as VB6 stores them.
+        SetChoices(cboNaturezaOperacao,
+            [.. new[] { "VENDA", "COMPRA", "TRANSFERENCIA", "DEVOLUCAO", "IMPORTAÇÃO", "CONSIGUINAÇÃO", "REMESSA" }
+                .Select(n => (n, n))]);
+        SetChoices(cboModBC,
+            ("0", "0 - Margem de Valor Agregado(%)"), ("1", "1 - Pauta (Valor)"),
+            ("2", "2 - Preço Tabelado Maximo(valor)"), ("3", "3 - Valor da operação"));
+        SetChoices(cboModBCST,
+            ("0", "0 - Preço tabelado ou máximo sugerido"), ("1", "1 - Lista Negativa(valor)"),
+            ("2", "2 - Lista Positiva(valor)"), ("3", "3 - Lista Neutra(valor)"),
+            ("4", "4 - Margem Valor Agregado (%)"), ("5", "5 - Pauta (valor)"));
+        SetChoices(cboCSTPIS, () => CstCodes("P"));
+        SetChoices(cboCSTCOFINS, () => CstCodes("P"));
+        SetChoices(cboConta, () => Services.Rows.Rows("financeiroconta").Select(r =>
+        {
+            var code = Number(r["Id"]).ToString("000", CultureInfo.InvariantCulture);
+            return new Choice(code, $"{code} - {r["Agencia"]}/{r["Conta"]}");
+        }));
+        SetChoices(cboTpDocumento, () => Numbered(Services.Lookups.DocumentTypes()));
+        SetChoices(cboCentroCusto, () => Numbered(Services.Lookups.CostCentres()));
+        SetChoices(cboPlanoContas, () => Numbered(Services.Lookups.Accounts()));
+    }
+
+    private IEnumerable<Choice> CstCodes(string table) => Services.Rows.Rows("tributacaocst", "CST", shared: true)
+        .Where(r => r["Tabela"] == table)
+        .Select(r => new Choice(r["CST"], $"{r["CST"]} - {r["Descricao"]}"));
+
+    // Companies on the regular regime use table B (CST); the others table C (CSOSN).
+    private IEnumerable<Choice> IcmsCodes() => CstCodes(
+        Services.Rows.Get("empresas", Services.CompanyId, shared: true)?.GetValueOrDefault("RegimeTrib") == "3" ? "B" : "C");
+
+    private void ConfigureLines()
+    {
+        SetChoices(cboSituacao, ("0", "0 - Dentro do Estado"), ("1", "1 - Fora do Estado"));
+        SetChoices(cboICMSCST, IcmsCodes);
+        msfgCFOP.ReadOnly = true;
+        msfgCFOP.AllowUserToAddRows = false;
+        msfgCFOP.MultiSelect = false;
+        msfgCFOP.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
+        msfgCFOP.BackgroundColor = SystemColors.Window;
+        msfgCFOP.RowHeadersWidth = 24;
+        foreach (var (title, width) in new[] { ("Situação", 105), ("Cod. CST", 102), ("CFOP", 45), ("ICMS", 40), ("ICMS-ST", 55) })
+        {
+            msfgCFOP.Columns[msfgCFOP.Columns.Add(title, title)].Width = width;
+        }
+
+        // The line on the editor below the table; null while adding a new one.
+        DataGridViewRow? editing = null;
+        msfgCFOP.CellDoubleClick += (_, e) =>
+        {
+            if (e.RowIndex < 0)
+            {
+                return;
+            }
+
+            editing = msfgCFOP.Rows[e.RowIndex];
+            var line = (Line)editing.Tag!;
+            ShowField(cboSituacao, line.Situacao);
+            ShowField(cboICMSCST, line.CST);
+            txtCFOP.Text = line.CFOP;
+            chkCalcICMS.Checked = line.ICMS == "1";
+            chkCalcICMSST.Checked = line.ICMSST == "1";
+        };
+        btoIncluir.Click += (_, _) =>
+        {
+            var situation = ReadField(cboSituacao);
+            var cst = ReadField(cboICMSCST);
+            if (situation == "" || cst == "" || txtCFOP.Text == "")
+            {
+                return;
+            }
+
+            var row = editing?.DataGridView is null ? msfgCFOP.Rows[msfgCFOP.Rows.Add()] : editing;
+            Put(row.Index, new Line(
+                (row.Tag as Line)?.Id ?? 0, situation, cst, txtCFOP.Text,
+                chkCalcICMS.Checked ? "1" : "0", chkCalcICMSST.Checked ? "1" : "0"));
+            ClearLine();
+        };
+        btoExcluir.Click += (_, _) =>
+        {
+            if (msfgCFOP.CurrentRow is { } row && Messages.Confirm("Deseja realmente remover este item?"))
+            {
+                msfgCFOP.Rows.Remove(row);
+                ClearLine();
+            }
+        };
+
+        void ClearLine()
+        {
+            editing = null;
+            cboSituacao.Items.Clear();
+            cboICMSCST.Items.Clear();
+            txtCFOP.Clear();
+            chkCalcICMS.Checked = chkCalcICMSST.Checked = false;
+        }
+    }
+
+    private void Put(int index, Line line)
+    {
+        var row = msfgCFOP.Rows[index];
+        row.Tag = line;
+        row.SetValues(
+            line.Situacao == "0" ? "0 - Dentro do Estado" : "1 - Fora do Estado",
+            IcmsCodes().FirstOrDefault(c => Same(c.Code, line.CST))?.Text ?? line.CST,
+            line.CFOP, line.ICMS == "1" ? "SIM" : "NÃO", line.ICMSST == "1" ? "SIM" : "NÃO");
     }
 }

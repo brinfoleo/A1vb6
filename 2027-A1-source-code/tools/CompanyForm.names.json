@@ -1,0 +1,16 @@
+{
+  "namespace": "A1.Desktop.Admin",
+  "class": "CompanyForm",
+  "names": {
+    "sstEmpresa": "mainTabs",
+    "Frame2": "identityGroup",
+    "Frame1": "basicGroup",
+    "Frame3": "documentsGroup",
+    "Frame4": "logoGroup",
+    "Frame5": "accountantGroup",
+    "Frame6": "responsibleGroup",
+    "pctLogo": "logoPicture",
+    "btoBusca_7": "browseLogoButton",
+    "Label12": "searchHintLabel"
+  }
+}

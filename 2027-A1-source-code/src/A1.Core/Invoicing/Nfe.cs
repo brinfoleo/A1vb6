@@ -20,12 +20,29 @@ public sealed record NfeDocument(
     IReadOnlyDictionary<string, string> PaymentMeans);
 
 public sealed record NfeSummary(
-    int Id, string Number, string Series, string IssueDate, string Recipient, string Total, string Status,
-    string AccessKey, bool Production);
+    int Id, string Number, string AccessKey, string Protocol, DateOnly? IssueDate, string Recipient, string Status,
+    string User, bool Production, bool Sent, bool AwaitsReturn);
+
+public enum NfeListBy
+{
+    IssueDate,
+    Number,
+    Recipient,
+}
+
+/// <summary>The filter of the VB6 invoice manager.</summary>
+public sealed record NfeListFilter(
+    NfeListBy By, DateOnly From, DateOnly To, string FirstNumber, string LastNumber, string Recipient, bool SentOnly);
 
 public interface INfeRepository
 {
-    IReadOnlyList<NfeSummary> Latest(string number, int limit);
+    IReadOnlyList<NfeSummary> List(NfeListFilter filter);
+
+    /// <summary>The recipients of the stored invoices whose name starts with <paramref name="prefix"/>.</summary>
+    IReadOnlyList<string> Recipients(string prefix);
+
+    /// <summary>One line for each time the invoice was sent by e-mail.</summary>
+    IReadOnlyList<string> EmailLog(string accessKey);
 
     /// <summary>Null when the invoice, its items or its charges are missing.</summary>
     NfeDocument? Load(string accessKey);

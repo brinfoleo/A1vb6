@@ -33,15 +33,16 @@ screen: **nobody has yet used these screens by hand**, apart from the first regi
 
 | Area | What it does | Tested |
 | --- | --- | --- |
-| Login, users, groups, permissions | Sign-in, password change, user and group editors | Screens open; saving from the editors not tested |
-| Company, settings | Editors; only changed fields are written | Screens open; saving not tested |
+| Login, users, groups, permissions | Sign-in, password change, users and groups screen | Screens driven with in-memory data; not against MySQL |
+| Company, settings | Same layout as the VB6 screens; only changed fields are written | Screens driven with in-memory data; not against MySQL |
 | Customers, suppliers, carriers | Full registers | Save and delete |
 | Products and simple registers | Stock, finance, tax and payroll tables | Save and delete |
 | Pre-sale | Issue, taxes, instalments, printing | Figures compared on 150 records; save and delete |
 | NF-e issue | From a pre-sale: stock, receivables, UniNFe text | Text file identical to VB6 on 8 invoices; save |
+| NF-e manager | Same layout as VB6: filters, automatic update, details, e-mail history, XML export | Screen driven with in-memory data; queries not run against MySQL |
 | NF-e events | Read returns, cancel, correction letter, void numbers, delete | Database effects; nothing sent to SEFAZ |
 | Purchase invoices | Import the supplier XML: stock and payables; delete | Save and delete with a made-up XML |
-| Invoice types | Editor with the CFOP table | Record storage; screen opens |
+| Invoice types | Same layout as VB6, with the CFOP table and cloning | Screen driven with in-memory data; not against MySQL |
 | Payables and receivables | Search, edit, settle, batch settlement, cash book | Save, settle, reopen, post |
 | Recurring titles | Editor; this month's titles created at sign-in | Generation |
 | Boletos (Banco do Brasil, Bradesco) | Codes and A4 printing | 668 of 1,000 stored slips identical (see below) |
@@ -56,6 +57,8 @@ bank registration, and Bradesco slips with the bank.
 
 - Purchase invoices typed by hand (only XML import), registering a product or supplier from the XML, and
   keeping a copy of the XML file in the archive folder (it is stored in the database).
+- Writing the UniNFe configuration file when the settings are saved; testing the e-mail server and reading the
+  digital certificate from that screen.
 - Sending anything by email; opening or printing the DANFE.
 - Tax manager, data import and export, company data export, backup, connected users.
 - Pre-sale batch generation; purchase orders (the VB6 table is empty).
@@ -174,6 +177,12 @@ Finance, stock and payroll:
 - A purchase invoice is saved or deleted as a whole. Deleting it returns the stock from the Kardex and is
   refused while one of its titles is settled.
 - Deleting a user group is refused while it has users.
+- The company and the user signed in cannot be deleted, and a new user needs the default password ticked.
+- Recurring titles have a "Gerar mês atual" button, and ask for at least one month.
+- In the NF-e manager, "Solicitar Autorização" saves the UniNFe text file where you choose instead of moving
+  it to the send folder. Printing the DANFe, the cancellation protocol and the invoices, querying the status
+  and sending e-mail are not available yet.
+- An invoice type needs a model and a series.
 - The income statement, the pre-sale report and manual account entries have no access right of their own in
   VB6; they use those of the finance manager, the pre-sale and the account statement.
 

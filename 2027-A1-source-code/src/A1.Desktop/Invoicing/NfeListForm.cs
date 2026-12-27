@@ -5,22 +5,20 @@ using A1.Desktop.Common;
 namespace A1.Desktop.Invoicing;
 
 /// <summary>
-/// The stored invoices, with the export of the UniNFe text file. The file is only written where the user
-/// chooses: placing it in the UniNFe folder is what sends the invoice to SEFAZ.
+/// The invoice manager, laid out as the VB6 screen. Nothing is put in the UniNFe send folder by itself: the
+/// files are only written where the user chooses, and placing one there is what sends it to SEFAZ.
 /// </summary>
-internal sealed class NfeListForm : Form
+internal sealed partial class NfeListForm : Form
 {
+    private const int Seconds = 10;
+
     private readonly INfeRepository _invoices;
     private readonly INfeEventRepository _events;
     private readonly Permissions _permissions;
     private readonly Services _services;
-    private readonly TextBox _number = new() { Location = new Point(96, 10), Size = new Size(100, 20), MaxLength = 9 };
-    private readonly DataGridView _grid = new()
-    {
-        Location = new Point(8, 40), Size = new Size(864, 400), ReadOnly = true, AllowUserToAddRows = false,
-        AllowUserToDeleteRows = false, SelectionMode = DataGridViewSelectionMode.FullRowSelect, MultiSelect = false,
-        RowHeadersVisible = false,
-    };
+    private readonly ToolStrip _toolbar = new() { GripStyle = ToolStripGripStyle.Hidden };
+    private readonly System.Windows.Forms.Timer _timer = new() { Interval = 1000 };
+    private int _countdown = Seconds;
 
     public NfeListForm(Services services)
     {
@@ -28,43 +26,127 @@ internal sealed class NfeListForm : Form
         _invoices = services.Invoices;
         _events = services.InvoiceEvents;
         _permissions = services.Permissions.For("formFaturamentoNFeGerenciador");
-        Text = "Gerenciador de NF-e";
         Font = new Font("Microsoft Sans Serif", 8.25F);
-        FormBorderStyle = FormBorderStyle.FixedSingle;
-        MaximizeBox = false;
-        AutoScaleDimensions = new SizeF(96F, 96F);
-        AutoScaleMode = AutoScaleMode.Dpi;
-        ClientSize = new Size(880, 484);
+        InitializeComponent();
+        WindowState = FormWindowState.Maximized;
+        BuildToolbar();
+        BuildGrid();
 
+        txtObs.ReadOnly = true;
+        txtObs.ScrollBars = ScrollBars.Vertical;
+        cboCliente.DropDown += (_, _) => FillRecipients();
+        foreach (var box in new[] { txtnNFIni, txtnNFFin })
+        {
+            box.KeyPress += (_, e) => e.Handled = !char.IsControl(e.KeyChar) && !char.IsAsciiDigit(e.KeyChar);
+        }
+
+        optListagem_0.Checked = chkNFeEnviadasRF.Checked = true;
+        foreach (var option in new[] { optListagem_0, optListagem_1, optListagem_2 })
+        {
+            option.CheckedChanged += (_, _) => EnableFilters();
+        }
+
+        EnableFilters();
+        chkAtualizar.CheckedChanged += (_, _) => ShowCountdown(Seconds);
+        chkAtualizar.Checked = true;
+        _timer.Tick += (_, _) => Tick();
+    }
+
+    private void BuildToolbar()
+    {
+        Button("refresh", "Atualizar", Reload);
+        Split("danfe", "Imprimir Danfe", ("DANFe", Messages.NotMigrated), ("Protocolo de Cancelamento", Messages.NotMigrated));
+        Separator();
+        Button("delete", "Excluir NFe", () => OnSelected(Remove));
+        Separator();
+        Button("authorise", "Solicitar Autorização da SEFAZ", () => OnSelected(Export));
+        Button("nfestatus", "Consultar Situação NF-e", Messages.NotMigrated);
+        Button("nfecancel", "Cancelar NF-e", () => OnSelected(Cancel));
+        Split(
+            "xml", "Exportar XML",
+            ("Exportar XML Autorização", () => OnSelected(invoice => ExportXml(invoice, "-procNFe.xml"))),
+            ("Exportar XML Cancelamento", () => OnSelected(invoice => ExportXml(invoice, "-procCancNFe.xml"))));
+        Separator();
+        Button("invoiceprint", "Imprimir Fatura(s)", Messages.NotMigrated);
+        Separator();
+        Split(
+            "mail", "Enviar XML por e-mail",
+            ("Enviar XML da NFe por e-mail", Messages.NotMigrated),
+            ("Enviar XML Cancelamento por e-mail", Messages.NotMigrated));
+        Separator();
+        Button("edit", "Carta de Correção", () => OnSelected(Correct));
+        Button("useredit", "Trocar vendedor", () => OnSelected(ChangeSeller));
+        Controls.Add(_toolbar);
+    }
+
+    private void Separator() => _toolbar.Items.Add(new ToolStripSeparator());
+
+    private static Bitmap Picture(string name)
+    {
+        using var stream = typeof(NfeListForm).Assembly.GetManifestResourceStream($"{name}.ico")!;
+        using var icon = new Icon(stream, 16, 16);
+        return icon.ToBitmap();
+    }
+
+    private void Button(string icon, string tooltip, Action action) =>
+        _toolbar.Items.Add(new ToolStripButton(tooltip, Picture(icon), (_, _) => action())
+        {
+            DisplayStyle = ToolStripItemDisplayStyle.Image,
+        });
+
+    // The first entry is also what clicking the button does, as on the VB6 toolbar.
+    private void Split(string icon, string tooltip, params (string Text, Action Action)[] entries)
+    {
+        var button = new ToolStripSplitButton(tooltip, Picture(icon)) { DisplayStyle = ToolStripItemDisplayStyle.Image };
+        button.ButtonClick += (_, _) => entries[0].Action();
+        foreach (var (text, action) in entries)
+        {
+            button.DropDownItems.Add(text, null, (_, _) => action());
+        }
+
+        _toolbar.Items.Add(button);
+    }
+
+    private void BuildGrid()
+    {
+        msfgNotas.ReadOnly = true;
+        msfgNotas.AllowUserToAddRows = msfgNotas.AllowUserToDeleteRows = msfgNotas.AllowUserToResizeRows = false;
+        msfgNotas.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
+        msfgNotas.MultiSelect = false;
+        msfgNotas.RowHeadersVisible = false;
+        msfgNotas.BackgroundColor = SystemColors.ControlDark;
         foreach (var (title, width) in new[]
         {
-            ("Número", 70), ("Série", 40), ("Emissão", 75), ("Destinatário", 270), ("Total", 85), ("Ambiente", 80),
-            ("Situação", 220),
+            ("ID", 45), ("Numero da NF", 95), ("Chave de Acesso", 270), ("Num. Protocolo", 100), ("Emissão", 70),
+            ("Destinatário", 270), ("Status", 330), ("Usuário", 80),
         })
         {
-            _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = title, Width = width });
+            msfgNotas.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = title, Width = width });
         }
 
-        var search = new Button { Text = "&Pesquisar", Location = new Point(204, 8), Size = new Size(90, 26) };
-        var export = new Button { Text = "&Gerar TXT...", Location = new Point(762, 446), Size = new Size(110, 30) };
-        search.Click += (_, _) => Reload();
-        export.Click += (_, _) => Export();
-        _number.KeyPress += (_, e) => e.Handled = !char.IsControl(e.KeyChar) && !char.IsAsciiDigit(e.KeyChar);
-        AcceptButton = search;
-        Controls.AddRange([new Label { Text = "Número NF:", Location = new Point(8, 13), AutoSize = true }, _number, search, _grid, export]);
+        // Looking at an invoice stops the automatic update, so it does not move under the user.
+        msfgNotas.CellClick += (_, _) => chkAtualizar.Checked = false;
+        msfgNotas.SelectionChanged += (_, _) => ShowSelected();
+    }
 
-        var x = 8;
-        foreach (var (title, action) in new (string, Action<NfeSummary>)[]
+    // VB6 Form_Resize: the filter and the grid take the width, the two bottom boxes share it.
+    protected override void OnLayout(LayoutEventArgs levent)
+    {
+        base.OnLayout(levent);
+        if (msfgNotas is null || ClientSize.Width < 200 || ClientSize.Height < 250)
         {
-            ("Atualizar &retorno", UpdateReturns), ("&Cancelar NF-e...", Cancel), ("Carta de C&orreção...", Correct),
-            ("E&xcluir", Remove), ("Trocar &vendedor...", ChangeSeller),
-        })
-        {
-            var button = new Button { Text = title, Location = new Point(x, 446), Size = new Size(130, 30) };
-            button.Click += (_, _) => OnSelected(action);
-            Controls.Add(button);
-            x += 136;
+            return;
         }
+
+        var margin = frmFiltro.Left;
+        var width = ClientSize.Width - 2 * margin;
+        var bottom = txtObs.Height;
+        frmFiltro.Width = width;
+        msfgNotas.SetBounds(margin, frmFiltro.Bottom + 6, width, ClientSize.Height - frmFiltro.Bottom - bottom - 18);
+        var half = (width - margin) / 2;
+        txtObs.SetBounds(margin, msfgNotas.Bottom + 6, half, bottom);
+        frmEnvioEmail.SetBounds(margin + half + margin, txtObs.Top, width - half - margin, bottom);
+        lstEnvMail.Size = new Size(frmEnvioEmail.Width - 2 * lstEnvMail.Left, bottom - lstEnvMail.Top - 6);
     }
 
     protected override void OnShown(EventArgs e)
@@ -78,28 +160,168 @@ internal sealed class NfeListForm : Form
         }
 
         Reload();
+        _timer.Start();
     }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            _timer.Dispose();
+        }
+
+        base.Dispose(disposing);
+    }
+
+    private void EnableFilters()
+    {
+        dtpDtInicio.Enabled = dtpDtFinal.Enabled = optListagem_0.Checked;
+        txtnNFIni.Enabled = txtnNFFin.Enabled = optListagem_1.Checked;
+        cboCliente.Enabled = optListagem_2.Checked;
+    }
+
+    private void ShowCountdown(int seconds)
+    {
+        _countdown = seconds;
+        chkAtualizar.Font = new Font(Font, chkAtualizar.Checked ? FontStyle.Bold : FontStyle.Regular);
+        chkAtualizar.Text = chkAtualizar.Checked
+            ? $"Atualizar automaticamente...{seconds}" : "Atualizar automaticamente...";
+    }
+
+    private void Tick()
+    {
+        // Not while a question or a dialog is open over the screen.
+        if (!chkAtualizar.Checked || !CanFocus)
+        {
+            return;
+        }
+
+        if (_countdown > 1)
+        {
+            ShowCountdown(_countdown - 1);
+            return;
+        }
+
+        ShowCountdown(Seconds);
+        try
+        {
+            Reload();
+        }
+        catch
+        {
+            // Otherwise the same failure comes back every ten seconds.
+            chkAtualizar.Checked = false;
+            throw;
+        }
+    }
+
+    private void FillRecipients()
+    {
+        var typed = cboCliente.Text;
+        cboCliente.Items.Clear();
+        cboCliente.Items.AddRange([.. _invoices.Recipients(typed)]);
+        cboCliente.Text = typed;
+    }
+
+    // Null while the chosen filter is incomplete, when VB6 lists nothing.
+    private NfeListFilter? Filter()
+    {
+        var by = optListagem_1.Checked ? NfeListBy.Number
+            : optListagem_2.Checked ? NfeListBy.Recipient : NfeListBy.IssueDate;
+        var (first, last, recipient) = (txtnNFIni.Text.Trim(), txtnNFFin.Text.Trim(), cboCliente.Text.Trim());
+        return by == NfeListBy.Number && (first == "" || last == "") || by == NfeListBy.Recipient && recipient == ""
+            ? null
+            : new NfeListFilter(
+                by, DateOnly.FromDateTime(dtpDtInicio.Value), DateOnly.FromDateTime(dtpDtFinal.Value),
+                first, last, recipient, chkNFeEnviadasRF.Checked);
+    }
+
+    private NfeSummary? Selected => msfgNotas.CurrentRow?.Tag as NfeSummary;
 
     private void Reload()
     {
-        _grid.Rows.Clear();
-        foreach (var invoice in _invoices.Latest(_number.Text, 200))
+        var selected = Selected?.Id;
+        var invoices = Filter() is { } filter ? _invoices.List(filter) : [];
+        if (ReadReturns(invoices) && Filter() is { } again)
         {
-            var row = _grid.Rows.Add(
-                invoice.Number, invoice.Series, invoice.IssueDate, invoice.Recipient, invoice.Total,
-                invoice.Production ? "Produção" : "Homologação", invoice.Status);
-            _grid.Rows[row].Tag = invoice;
+            invoices = _invoices.List(again);
         }
+
+        msfgNotas.Rows.Clear();
+        foreach (var invoice in invoices)
+        {
+            var index = msfgNotas.Rows.Add(
+                invoice.Id, invoice.Number, invoice.AccessKey, invoice.Protocol,
+                invoice.IssueDate?.ToString("dd/MM/yyyy") ?? "", invoice.Recipient, invoice.Status, invoice.User);
+            msfgNotas.Rows[index].Tag = invoice;
+            if (invoice.Id == selected)
+            {
+                msfgNotas.CurrentCell = msfgNotas.Rows[index].Cells[0];
+            }
+        }
+
+        ShowSelected();
+    }
+
+    // VB6 reads what UniNFe answered while listing; no file is moved or deleted.
+    private bool ReadReturns(IReadOnlyList<NfeSummary> invoices)
+    {
+        var changed = false;
+        foreach (var invoice in invoices.Where(i => i.AwaitsReturn))
+        {
+            if (_events.Load(invoice.AccessKey) is not { } context || !Directory.Exists(context.Config["pRetorno"]))
+            {
+                continue;
+            }
+
+            try
+            {
+                var values = NfeEvents.Returns(context.Invoice, name =>
+                {
+                    var path = Path.Combine(context.Config["pRetorno"], name);
+                    return File.Exists(path) ? File.ReadAllText(path) : null;
+                });
+                if (values.Count > 0)
+                {
+                    _events.Update(invoice.AccessKey, values);
+                    changed = true;
+                }
+            }
+            catch (IOException)
+            {
+                // UniNFe may still be writing the file: the next update reads it.
+            }
+        }
+
+        return changed;
+    }
+
+    private void ShowSelected()
+    {
+        lstEnvMail.Items.Clear();
+        if (Selected is not { } invoice)
+        {
+            txtObs.Text = "";
+            return;
+        }
+
+        var correction = _events.LastCorrection(invoice.AccessKey);
+        txtObs.Text = string.Join(
+            Environment.NewLine,
+            invoice.AccessKey, invoice.Status, correction == "" ? "" : $"Carta de Correção: {correction}",
+            $"Emissor: {invoice.User}");
+        lstEnvMail.Items.AddRange([.. _invoices.EmailLog(invoice.AccessKey)]);
     }
 
     private void OnSelected(Action<NfeSummary> action)
     {
-        if (_grid.CurrentRow?.Tag is not NfeSummary invoice)
+        if (Selected is not { } invoice)
         {
             Messages.Info("Selecione uma Nota Fiscal!");
             return;
         }
 
+        chkAtualizar.Checked = false;
         try
         {
             action(invoice);
@@ -108,7 +330,7 @@ internal sealed class NfeListForm : Form
         {
             Messages.Info(problem.Message);
         }
-        catch (IOException problem)
+        catch (Exception problem) when (problem is IOException or UnauthorizedAccessException)
         {
             Messages.Error(problem.Message);
         }
@@ -117,30 +339,15 @@ internal sealed class NfeListForm : Form
     private EventContext Context(NfeSummary invoice) =>
         _events.Load(invoice.AccessKey) ?? throw new IssueException("Nota Fiscal não encontrada.");
 
-    // Reads the answers UniNFe saved, without moving or deleting any file.
-    private void UpdateReturns(NfeSummary invoice)
-    {
-        var context = Context(invoice);
-        var folder = context.Config["pRetorno"];
-        if (!Directory.Exists(folder))
-        {
-            throw new IssueException($"Pasta de retorno do UniNFe não encontrada: {folder}");
-        }
-
-        var values = NfeEvents.Returns(context.Invoice, name =>
-        {
-            var path = Path.Combine(folder, name);
-            return File.Exists(path) ? File.ReadAllText(path) : null;
-        });
-        _events.Update(invoice.AccessKey, values);
-        Messages.Info(values.Count == 0 ? "Nenhum retorno encontrado." : values.GetValueOrDefault("StatusNFe", "Atualizado."));
-        Reload();
-    }
-
     private void Cancel(NfeSummary invoice)
     {
         Require(_permissions.Delete);
         var context = Context(invoice);
+        if (context.Invoice["nProt"].Trim() == "")
+        {
+            throw new IssueException("Nota Fiscal NAO REGISTRADA NA RECEITA FEDERAL. Será impossivel cancelar!");
+        }
+
         if (Prompts.Text(this, $"Justificativa do cancelamento da NF-e {invoice.Number} (mínimo 15 caracteres):") is not { } reason)
         {
             return;
@@ -188,6 +395,7 @@ internal sealed class NfeListForm : Form
 
         var file = NfeEvents.Correction(context, _events.SaveCorrection(context, text), text);
         Prompts.SaveText(this, file.Name, file.Lines);
+        ShowSelected();
     }
 
     private void Remove(NfeSummary invoice)
@@ -196,7 +404,7 @@ internal sealed class NfeListForm : Form
         var context = Context(invoice);
         if (context.Invoice["nProt"].Trim() != "")
         {
-            throw new IssueException("Nota Fiscal já registrada na Receita Federal. Não é possível excluir!");
+            throw new IssueException("Nota Fiscal JA REGISTRADA NA RECEITA FEDERAL. Será impossivel excluir!");
         }
 
         if (Messages.Confirm(
@@ -204,6 +412,25 @@ internal sealed class NfeListForm : Form
         {
             _events.Delete(context);
             Reload();
+        }
+    }
+
+    // VB6 copies the file UniNFe keeps in its backup folder.
+    private void ExportXml(NfeSummary invoice, string suffix)
+    {
+        var source = Path.Combine(
+            Context(invoice).Config["pBackup"], "Autorizados", invoice.IssueDate?.ToString("yyyyMM") ?? "",
+            invoice.AccessKey + suffix);
+        if (!File.Exists(source))
+        {
+            throw new IssueException("XML não encontrado!");
+        }
+
+        using var dialog = new SaveFileDialog { FileName = invoice.AccessKey + suffix, Filter = "XML (*.xml)|*.xml" };
+        if (dialog.ShowDialog(this) == DialogResult.OK)
+        {
+            File.Copy(source, dialog.FileName, overwrite: true);
+            Messages.Info("NFe exportada com sucesso!");
         }
     }
 
@@ -237,18 +464,18 @@ internal sealed class NfeListForm : Form
         }
     }
 
-    private void Export()
+    // Writes the UniNFe text file of the invoice where the user chooses.
+    private void Export(NfeSummary invoice)
     {
-        if (!_permissions.Print)
+        Require(_permissions.Print);
+        if (!invoice.Sent)
         {
-            Messages.Error("Acesso NEGADO!");
-            return;
+            throw new IssueException("Essa NFe não poderá ser transmitida a Receita Federal.");
         }
 
-        if (_grid.CurrentRow?.Tag is not NfeSummary invoice || _invoices.Load(invoice.AccessKey) is not { } document)
+        if (_invoices.Load(invoice.AccessKey) is not { } document)
         {
-            Messages.Info("Erro ao localizar NF-e, seus itens ou a cobrança.");
-            return;
+            throw new IssueException("Erro ao localizar NF-e, seus itens ou a cobrança.");
         }
 
         if (invoice.Production && !Messages.Confirm(

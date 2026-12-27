@@ -32,7 +32,9 @@ internal sealed partial class PreSaleForm : RecordForm
         SetUpHeader();
         SetUpItems();
         SetUpTotals();
-        AddToolbarButton("refresh", "Clonar Pré-Venda", Clone);
+        AddPrintMenu(("Pedido", () => Print(true)), ("Romaneio", () => Print(false)));
+        AddToolbarButton("clone", "Clonar Pré-Venda", Clone, beforeSearch: true);
+        AddSeparatorBeforeSearch();
         Initialise(_permissions);
         ResetOptions();
     }
@@ -164,7 +166,10 @@ internal sealed partial class PreSaleForm : RecordForm
         return true;
     }
 
-    protected override void OnPrint()
+    protected override void OnPrint() => Print(true);
+
+    /// <summary>With prices it is the quotation or order; without them, the packing list.</summary>
+    private void Print(bool priced)
     {
         if (CurrentId == 0 || _preSales.Find(CurrentId) is not { } preSale)
         {
@@ -172,13 +177,7 @@ internal sealed partial class PreSaleForm : RecordForm
             return;
         }
 
-        var answer = MessageBox.Show(
-            this, "Imprimir o documento com preços?\n\nSim: orçamento/pedido\nNão: romaneio", "A1",
-            MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
-        if (answer != DialogResult.Cancel)
-        {
-            new PreSalePrinter(_services, preSale, answer == DialogResult.Yes).Preview(this);
-        }
+        new PreSalePrinter(_services, preSale, priced).Preview(this);
     }
 
     protected override bool OnEnter()
@@ -250,6 +249,8 @@ internal sealed partial class PreSaleForm : RecordForm
             box.KeyPress += (_, e) => e.Handled = !char.IsControl(e.KeyChar) && !char.IsAsciiDigit(e.KeyChar);
         }
 
+        // As VB6, only digits are typed in the CNPJ/CPF box.
+        txtDoc.KeyPress += (_, e) => e.Handled = !char.IsControl(e.KeyChar) && !char.IsAsciiDigit(e.KeyChar);
         txtID.KeyDown += (_, e) =>
         {
             if (e.KeyCode == Keys.F3 && !IsEditing)
@@ -324,7 +325,12 @@ internal sealed partial class PreSaleForm : RecordForm
         // VB6 used "&" for the Alt shortcuts, which a tab page shows literally.
         sstDadosPage1.Text = "1 - Produtos";
         sstDadosPage2.Text = "2 - Transporte";
+        // The VB6 size is too small for the text of a Windows button.
+        btocobrVisualizarParcelas.Size = new Size(24, cboCondicoesPagamento.Height);
+        btocobrVisualizarParcelas.Padding = Padding.Empty;
+        btocobrVisualizarParcelas.UseCompatibleTextRendering = true;
         btocobrVisualizarParcelas.Text = "...";
+        btocobrVisualizarParcelas.BringToFront();
         msfgItens.ReadOnly = true;
         msfgItens.AllowUserToAddRows = msfgItens.AllowUserToDeleteRows = msfgItens.AllowUserToResizeRows = false;
         msfgItens.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
@@ -344,13 +350,21 @@ internal sealed partial class PreSaleForm : RecordForm
             });
         }
 
-        foreach (var (button, caption) in new[]
+        var tips = new ToolTip();
+        Disposed += (_, _) => tips.Dispose();
+        foreach (var (button, icon, tip) in new[]
         {
-            (btoNovoItem, "+"), (btpExcluirItem, "-"), (btoMovAcima, "▲"), (btoMovAbaixo, "▼"),
+            (btoNovoItem, "itemadd", "Novo item..."), (btpExcluirItem, "itemremove", "Excluir item..."),
+            (btoMovAcima, "moveup", "Mover item para cima..."), (btoMovAbaixo, "movedown", "Mover item para baixo..."),
         })
         {
-            button.Text = caption;
+            button.Text = "";
+            button.Image = IconImage(icon);
+            button.AccessibleName = tip;
+            tips.SetToolTip(button, tip);
         }
+
+        msfgItens.CellMouseEnter += (_, e) => DescribeProduct(e.RowIndex, e.ColumnIndex);
 
         btoNovoItem.Click += (_, _) => EditItem(null, _items.Count);
         btpExcluirItem.Click += (_, _) => RemoveItem();
@@ -384,6 +398,22 @@ internal sealed partial class PreSaleForm : RecordForm
 
             e.Handled = true;
         };
+    }
+
+    // As VB6, the first column tells what the product register calls the line's product.
+    private void DescribeProduct(int row, int column)
+    {
+        if (column != 0 || row < 0 || row >= _items.Count || _items[row].ProductId == 0)
+        {
+            return;
+        }
+
+        var cell = msfgItens.Rows[row].Cells[column];
+        if (cell.ToolTipText == Convert.ToString(cell.Value) && _preSales.Product(_items[row].ProductId) is { } product)
+        {
+            cell.ToolTipText =
+                $"Descrição: {product.Description.ToUpperInvariant()}  Unidade: {product.Unit.ToUpperInvariant()}";
+        }
     }
 
     private void SetUpTotals()

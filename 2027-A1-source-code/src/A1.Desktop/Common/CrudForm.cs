@@ -11,7 +11,7 @@ internal class CrudForm : Form
     private readonly ToolStripButton _new;
     private readonly ToolStripButton _edit;
     private readonly ToolStripButton _delete;
-    private readonly ToolStripButton _print;
+    private ToolStripItem _print;
     private readonly ToolStripButton _search;
     private readonly ToolStripButton _save;
     private readonly ToolStripButton _cancel;
@@ -53,7 +53,7 @@ internal class CrudForm : Form
     protected void SetEditing(bool editing)
     {
         IsEditing = editing;
-        foreach (var button in new[] { _new, _edit, _delete, _print, _search }.Concat(_extra))
+        foreach (var button in new ToolStripItem[] { _new, _edit, _delete, _print, _search }.Concat(_extra))
         {
             button.Enabled = !editing;
         }
@@ -73,6 +73,31 @@ internal class CrudForm : Form
 
         _extra.Add(button);
         button.Enabled = !IsEditing;
+    }
+
+    protected void AddSeparatorBeforeSearch() =>
+        _toolbar.Items.Insert(_toolbar.Items.IndexOf(_search), new ToolStripSeparator());
+
+    /// <summary>
+    /// Gives the print button a drop-down list of documents, as some VB6 screens have. A click on the button
+    /// itself still calls <see cref="OnPrint"/>.
+    /// </summary>
+    protected void AddPrintMenu(params (string Text, Action Action)[] choices)
+    {
+        var button = new ToolStripSplitButton("Imprimir", IconImage("print"))
+        {
+            DisplayStyle = ToolStripItemDisplayStyle.Image,
+        };
+        button.ButtonClick += (_, _) => Allowed(_permissions.Print, OnPrint);
+        foreach (var (text, action) in choices)
+        {
+            button.DropDownItems.Add(text, null, (_, _) => Allowed(_permissions.Print, action));
+        }
+
+        var position = _toolbar.Items.IndexOf(_print);
+        _toolbar.Items.RemoveAt(position);
+        _toolbar.Items.Insert(position, button);
+        _print = button;
     }
 
     /// <summary>For a screen with a single record: there is nothing to add, delete or look for.</summary>

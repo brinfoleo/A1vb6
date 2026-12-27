@@ -57,7 +57,7 @@ bank registration, UniDANFE, a real e-mail server, and Bradesco slips with the b
 
 Laid out from the VB6 forms: company, settings, users and groups, registers, products, customers, suppliers,
 carriers, pre-sale, invoice types, recurring titles, NF-e issue, NF-e manager, and the financial manager with
-its filter and title screen.
+its filter and title screen. The main window has the VB6 menu and icon toolbar.
 
 Still laid out by hand: cash book, batch settlement, pre-sale instalments, voiding NF-e numbers, purchase
 invoices, stock, payroll, commission, time sheet, reports, sign-in and password change.
@@ -73,7 +73,7 @@ invoices, stock, payroll, commission, time sheet, reports, sign-in and password 
 - Tax manager, data import and export, company data export, backup, connected users.
 - Pre-sale batch generation; purchase orders (the VB6 table is empty).
 - Product file attachments, the "Financeiro" button on the customer screen.
-- The VB6 report layouts: reports and printouts here are new and simpler.
+- The VB6 report layouts, except the pre-sale quotation/order: other reports and printouts are new and simpler.
 
 The pre-sale manager has no code in VB6. Licensing, contracts, chat, SPED and Sintegra were left out on
 request.

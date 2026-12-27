@@ -22,6 +22,15 @@ internal sealed class MainForm : Form
         WindowState = FormWindowState.Maximized;
         Font = new Font("Microsoft Sans Serif", 8.25F);
 
+        // Kept apart so that the toolbar opens the same windows as the menu.
+        var preSale = Screen("Emissão", s => new A1.Desktop.Sales.PreSaleForm(s));
+        var issue = Screen("Emitir NF-e", s => new A1.Desktop.Invoicing.NfeIssueForm(s));
+        var invoices = Screen("Gerenciador de NF-e", s => new A1.Desktop.Invoicing.NfeListForm(s));
+        var events = Screen("Carta de Correção / Cancelar NF-e", s => new A1.Desktop.Invoicing.NfeListForm(s));
+        var finance = Screen("Gerenciador Financeiro", s => new A1.Desktop.Finance.TitleListForm(s));
+        var title = Screen("Contas a Pagar/Receber", s => new A1.Desktop.Finance.TitleForm(s));
+        var batch = Screen("Baixa automática de títulos", s => new A1.Desktop.Finance.BatchSettleForm(s));
+
         var menu = new MenuStrip();
         menu.Items.AddRange(
         [
@@ -32,14 +41,14 @@ internal sealed class MainForm : Form
             SubMenu("&Transportadoras", Screen("Cadastro", s => new CarrierForm(s))),
             SubMenu("F&inanceiro",
                 SubMenu("Cadastro",
-                    Screen("Contas a Pagar/Receber", s => new A1.Desktop.Finance.TitleForm(s)), Screen("Contas a Pagar/Receber Fixas", s => new A1.Desktop.Admin.RecurringForm(s)), new ToolStripSeparator(),
+                    title, Screen("Contas a Pagar/Receber Fixas", s => new A1.Desktop.Admin.RecurringForm(s)), new ToolStripSeparator(),
                     Screen("Condições de Pagamento", s => new PaymentTermsForm(s)),
                     Screen("Tipo de Documento", s => new DocumentTypeForm(s)),
                     Screen("Banco", s => new BankForm(s)),
                     Screen("Conta", s => new BankAccountForm(s)),
                     Screen("Plano de Contas", s => new ChartOfAccountsForm(s)),
                     Screen("Centro de Custos", s => new CostCentreForm(s))),
-                Screen("Gerenciador Financeiro", s => new A1.Desktop.Finance.TitleListForm(s)), Screen("Baixa automática de títulos", s => new A1.Desktop.Finance.BatchSettleForm(s)),
+                finance, batch,
                 SubMenu("Livro Caixa", Screen("Lançamento e Extrato de Conta", s => new A1.Desktop.Finance.LedgerForm(s))),
                 Screen("DRE", s => new A1.Desktop.Reports.ReportForm(
                     "DRE - Demonstrativo por Plano de Contas", s.Permissions.For("formFinanceiroContasPRGerenciador"), true, false, (from, to, _) => s.Reports.IncomeStatement(from, to)))),
@@ -56,11 +65,11 @@ internal sealed class MainForm : Form
                 SubMenu("Ordem de Compras", Pending("Pedido de Compra"), Pending("Relatório"))),
             SubMenu("Fat&uramento",
                 SubMenu("Contrato", Pending("Gerenciador de Contratos")),
-                SubMenu("Pré Venda", Screen("Emissão", s => new A1.Desktop.Sales.PreSaleForm(s)), Pending("Gerenciador de Pré-Venda"),
+                SubMenu("Pré Venda", preSale, Pending("Gerenciador de Pré-Venda"),
                     Pending("Gerar Pré-venda em Lote"), Screen("Relatório", s => new A1.Desktop.Reports.ReportForm(
                     "Pré-Vendas - Relatório", s.Permissions.For("formFaturamentoPV"), true, true, s.Reports.PreSales))),
-                SubMenu("Nota Fiscal", Screen("Emitir NF-e", s => new A1.Desktop.Invoicing.NfeIssueForm(s)),
-                    Screen("Gerenciador de NF-e", s => new A1.Desktop.Invoicing.NfeListForm(s)), Screen("Carta de Correção / Cancelar NF-e", s => new A1.Desktop.Invoicing.NfeListForm(s)),
+                SubMenu("Nota Fiscal", issue,
+                    invoices, events,
                     Screen("Inutilizar Número NF", s => new A1.Desktop.Invoicing.DisableNumbersForm(s)), Screen("Entrada", s => new A1.Desktop.Invoicing.EntryForm(s)),
                     Screen("Relatório", s => new A1.Desktop.Reports.ReportForm(
                         "Notas Fiscais - Relatório", s.Permissions.For("formFaturamentoNFeGerenciador"), true, true, s.Reports.Invoices)), Screen("Tipo de Nota Fiscal", s => new A1.Desktop.Admin.InvoiceTypeForm(s)))),
@@ -83,7 +92,36 @@ internal sealed class MainForm : Form
                 Pending("Backup"), Screen("Usuário / Grupo de Usuários", s => new A1.Desktop.Admin.UserManagerForm(s))),
         ]);
         MainMenuStrip = menu;
+
+        // The three toolbars of the VB6 window, in its order. The last docked control goes on top.
+        var toolbar = new ToolStrip { GripStyle = ToolStripGripStyle.Hidden, ImageScalingSize = new Size(32, 32) };
+        toolbar.Items.AddRange(
+        [
+            Shortcut("presale", "Pré-Venda", preSale.PerformClick),
+            Shortcut("sales", "Gerenciador de Vendas", Messages.NotMigrated),
+            new ToolStripSeparator(),
+            Shortcut("nfelist", "Gerenciador de NFe", invoices.PerformClick),
+            Shortcut("nfeissue", "Emissão de NFe", issue.PerformClick),
+            Shortcut("nfecorrection", "Carta correção", events.PerformClick),
+            Shortcut("nfecancel", "Cancelar NFe", events.PerformClick),
+            new ToolStripSeparator(),
+            Shortcut("financemanager", "Gerenciador Financeiro", finance.PerformClick),
+            Shortcut("titles", "Contas Pagar / Receber", title.PerformClick),
+            Shortcut("batchsettle", "Baixa Automatica", batch.PerformClick),
+        ]);
+        Controls.Add(toolbar);
         Controls.Add(menu);
+    }
+
+    private static ToolStripButton Shortcut(string icon, string tooltip, Action action)
+    {
+        using var stream = typeof(MainForm).Assembly.GetManifestResourceStream($"main-{icon}.ico")!;
+        using var image = new Icon(stream, 32, 32);
+        return new ToolStripButton(tooltip, image.ToBitmap(), (_, _) => action())
+        {
+            DisplayStyle = ToolStripItemDisplayStyle.Image,
+            Padding = new Padding(3),
+        };
     }
 
     private static ToolStripMenuItem SubMenu(string title, params ToolStripItem[] items)

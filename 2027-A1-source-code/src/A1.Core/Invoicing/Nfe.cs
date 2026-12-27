@@ -34,6 +34,9 @@ public enum NfeListBy
 public sealed record NfeListFilter(
     NfeListBy By, DateOnly From, DateOnly To, string FirstNumber, string LastNumber, string Recipient, bool SentOnly);
 
+/// <summary>An address a customer can be written to, and what it is for.</summary>
+public sealed record MailAddress(string Label, string Address);
+
 public interface INfeRepository
 {
     IReadOnlyList<NfeSummary> List(NfeListFilter filter);
@@ -44,6 +47,16 @@ public interface INfeRepository
     /// <summary>One line for each time the invoice was sent by e-mail.</summary>
     IReadOnlyList<string> EmailLog(string accessKey);
 
-    /// <summary>Null when the invoice, its items or its charges are missing.</summary>
-    NfeDocument? Load(string accessKey);
+    /// <summary>The addresses of a customer: invoice, sales, finance and contact.</summary>
+    IReadOnlyList<MailAddress> MailAddresses(int customerId);
+
+    void LogEmail(string accessKey, int customerId, string status);
+
+    /// <summary>The receivable titles the invoice created.</summary>
+    IReadOnlyList<int> TitleIds(string accessKey);
+
+    /// <summary>
+    /// Null when the invoice or its items are missing, or its charges when <paramref name="needsCharges"/> is set.
+    /// </summary>
+    NfeDocument? Load(string accessKey, bool needsCharges = true);
 }

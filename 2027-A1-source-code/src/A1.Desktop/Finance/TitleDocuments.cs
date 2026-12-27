@@ -22,13 +22,29 @@ internal static class TitleDocuments
                 Boleto(owner, services.Boletos, titleId, title["DataQuitacao"] == "", on);
                 break;
             case "02":
-                Messages.NotMigrated();
+                Duplicate(owner, services, title);
                 break;
             case "03":
                 break;
             default:
                 throw new IssueException("Erro ao localizar documento de impressão.");
         }
+    }
+
+    private static void Duplicate(IWin32Window owner, Services services, NfeRow title)
+    {
+        if (title["ContaPR"] != "R")
+        {
+            throw new IssueException("Este tipo de documento só é permitido para documentos A RECEBER.");
+        }
+
+        var empty = new Dictionary<string, string>();
+        var table = title["Tabela"].ToLowerInvariant();
+        var payer = table is "clientes" or "fornecedores" or "transportadoras" && int.TryParse(title["idSacado"], out var id)
+            ? services.Rows.Get(table, id)
+            : null;
+        DuplicatePrinter.Preview(
+            owner, title, services.Rows.Get("empresas", services.CompanyId, shared: true) ?? empty, payer ?? empty);
     }
 
     // As VB6, printing a slip records its codes on the title.

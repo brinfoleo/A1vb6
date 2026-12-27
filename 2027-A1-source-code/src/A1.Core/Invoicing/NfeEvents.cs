@@ -86,6 +86,19 @@ public static class NfeEvents
         ]);
     }
 
+    /// <summary>Asks SEFAZ what it holds about the invoice (VB6 Consultar_NFe).</summary>
+    public static EventFile Situation(EventContext context)
+    {
+        var key = context.Invoice["IdNFe"];
+        return new EventFile($"{key}-ped-sit.txt",
+        [
+            "versao|4.00",
+            $"tpAmb|{context.Config["Ambiente"]}",
+            "xServ|CONSULTAR",
+            $"chNFe|{key}",
+        ]);
+    }
+
     public static EventFile Correction(EventContext context, int letter, string text)
     {
         var (invoice, config) = (context.Invoice, context.Config);

@@ -39,7 +39,7 @@ screen: **nobody has yet used these screens by hand**, apart from the first regi
 | Products and simple registers | Stock, finance, tax and payroll tables | Save and delete |
 | Pre-sale | Issue, taxes, instalments, printing | Figures compared on 150 records; save and delete |
 | NF-e issue | Laid out as in VB6; from a pre-sale: stock, receivables, UniNFe text | Text file identical to VB6 on 8 invoices; save. The new screen only with in-memory data |
-| NF-e manager | Same layout as VB6: filters, automatic update, details, e-mail history, XML export | Screen driven with in-memory data; queries not run against MySQL |
+| NF-e manager | Same layout as VB6: filters, automatic update, details, e-mail history, XML export, DANFE, cancellation protocol, status query, invoice printing, XML by e-mail | Screen driven with in-memory data; printouts drawn to images; e-mail only to a test server on the same machine; queries not run against MySQL |
 | NF-e events | Read returns, cancel, correction letter, void numbers, delete | Database effects; nothing sent to SEFAZ |
 | Purchase invoices | Import the supplier XML: stock and payables; delete | Save and delete with a made-up XML |
 | Invoice types | Same layout as VB6, with the CFOP table and cloning | Screen driven with in-memory data; not against MySQL |
@@ -51,7 +51,7 @@ screen: **nobody has yet used these screens by hand**, apart from the first regi
 | Reports | Customers, pre-sales, invoices, income statement (DRE), CSV export | Queries run |
 
 Not tested at all: **printing** (boletos, pre-sale, reports, time sheet), sending a text file to UniNFe,
-bank registration, and Bradesco slips with the bank.
+bank registration, UniDANFE, a real e-mail server, and Bradesco slips with the bank.
 
 ## Layout compared with VB6
 
@@ -68,7 +68,8 @@ invoices, stock, payroll, commission, time sheet, reports, sign-in and password 
   keeping a copy of the XML file in the archive folder (it is stored in the database).
 - Writing the UniNFe configuration file when the settings are saved; testing the e-mail server and reading the
   digital certificate from that screen.
-- Sending anything by email; opening or printing the DANFE.
+- Sending anything by email other than the invoice XML (the pre-sale, for instance).
+- E-mail through port 465 (implicit TLS). Port 587 is encrypted; other ports are not.
 - Tax manager, data import and export, company data export, backup, connected users.
 - Pre-sale batch generation; purchase orders (the VB6 table is empty).
 - Product file attachments, the "Financeiro" button on the customer screen.
@@ -187,7 +188,7 @@ Finance, stock and payroll:
 - A settled title cannot be deleted; reopen it first.
 - Cloning a settled title leaves the original settled and opens the copy unsettled. VB6 offers to reverse the
   original's entry on the account.
-- Printing a document of type "Duplicata" and "Manutenção da Tabela" are not available yet.
+- "Manutenção da Tabela" is not available yet.
 - The financial manager also exports CSV. Its printed lists are new, and its chart is drawn without a scale.
 - A manual stock movement of type "NENHUM" is refused; VB6 subtracts the quantity.
 - A recurring title is not created twice when its weekend date falls in the month before, or when the one
@@ -199,8 +200,10 @@ Finance, stock and payroll:
 - The company and the user signed in cannot be deleted, and a new user needs the default password ticked.
 - Recurring titles have a "Gerar mês atual" button, and ask for at least one month.
 - In the NF-e manager, "Solicitar Autorização" saves the UniNFe text file where you choose instead of moving
-  it to the send folder. Printing the DANFe, the cancellation protocol and the invoices, querying the status
-  and sending e-mail are not available yet.
+  it to the send folder. "Consultar Situação" does the same with its query file.
+- "DANFe" calls UniDANFE, as VB6 does, when the authorised XML and the program are found; otherwise it offers
+  a preview drawn from the stored invoice (marked when cancelled or without fiscal value).
+- The duplicata and the cancellation protocol are new, simpler layouts.
 - An invoice type needs a model and a series.
 - The income statement, the pre-sale report and manual account entries have no access right of their own in
   VB6; they use those of the finance manager, the pre-sale and the account statement.

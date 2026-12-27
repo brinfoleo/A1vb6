@@ -64,12 +64,32 @@ public sealed class NfeRepository(Database database, Session session) : INfeRepo
         "WHERE Id_Empresa = @company AND IdNFe = @key",
         r => $"{r.Text("DtHr")} - {r.Text("Status").ToLowerInvariant()}", Company, ("@key", accessKey));
 
-    public NfeDocument? Load(string accessKey)
+    public IReadOnlyList<MailAddress> MailAddresses(int customerId) => database.Query(
+        "SELECT EmailNFe, EmailCom, EmailFin, eMail FROM clientes WHERE Id_Empresa = @company AND Id = @id",
+        r => new[]
+        {
+            new MailAddress("NFe", r.Text("EmailNFe")), new MailAddress("Comercial", r.Text("EmailCom")),
+            new MailAddress("Financeiro", r.Text("EmailFin")), new MailAddress("Contato", r.Text("eMail")),
+        },
+        Company, ("@id", customerId)).SelectMany(a => a).ToList();
+
+    public void LogEmail(string accessKey, int customerId, string status) => database.Execute(
+        "INSERT INTO faturamentonfesendmail (DtHr, Id_Empresa, UsuID, idNFe, idCliente, Status) " +
+        "VALUES (@now, @company, @user, @key, @customer, @status)",
+        Company, ("@now", DateTime.Now.ToString("dd/MM/yyyy HH:mm:ss", CultureInfo.InvariantCulture)),
+        ("@user", session.UserId), ("@key", accessKey), ("@customer", customerId),
+        ("@status", LegacyText.ForInsert(status)));
+
+    public IReadOnlyList<int> TitleIds(string accessKey) => database.Query(
+        "SELECT Id FROM financeirocontasprcadastro WHERE Id_Empresa = @company AND ide_NFe = @key ORDER BY Vencimento, Id",
+        r => r.Number("Id"), Company, ("@key", accessKey));
+
+    public NfeDocument? Load(string accessKey, bool needsCharges = true)
     {
         var header = Rows("faturamentonfe", accessKey).FirstOrDefault();
         var items = Rows("faturamentonfeitens", accessKey);
         var charges = Rows("faturamentonfecobranca", accessKey);
-        if (header is null || items.Count == 0 || charges.Count == 0)
+        if (header is null || items.Count == 0 || needsCharges && charges.Count == 0)
         {
             return null;
         }

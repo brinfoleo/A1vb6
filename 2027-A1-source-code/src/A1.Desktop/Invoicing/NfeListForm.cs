@@ -55,24 +55,25 @@ internal sealed partial class NfeListForm : Form
     private void BuildToolbar()
     {
         Button("refresh", "Atualizar", Reload);
-        Split("danfe", "Imprimir Danfe", ("DANFe", Messages.NotMigrated), ("Protocolo de Cancelamento", Messages.NotMigrated));
+        Split("danfe", "Imprimir Danfe", ("DANFe", () => OnSelected(PrintDanfe)),
+            ("Protocolo de Cancelamento", () => OnSelected(PrintCancellation)));
         Separator();
         Button("delete", "Excluir NFe", () => OnSelected(Remove));
         Separator();
         Button("authorise", "Solicitar Autorização da SEFAZ", () => OnSelected(Export));
-        Button("nfestatus", "Consultar Situação NF-e", Messages.NotMigrated);
+        Button("nfestatus", "Consultar Situação NF-e", () => OnSelected(Consult));
         Button("nfecancel", "Cancelar NF-e", () => OnSelected(Cancel));
         Split(
             "xml", "Exportar XML",
             ("Exportar XML Autorização", () => OnSelected(invoice => ExportXml(invoice, "-procNFe.xml"))),
             ("Exportar XML Cancelamento", () => OnSelected(invoice => ExportXml(invoice, "-procCancNFe.xml"))));
         Separator();
-        Button("invoiceprint", "Imprimir Fatura(s)", Messages.NotMigrated);
+        Button("invoiceprint", "Imprimir Fatura(s)", () => OnSelected(PrintCharges));
         Separator();
         Split(
             "mail", "Enviar XML por e-mail",
-            ("Enviar XML da NFe por e-mail", Messages.NotMigrated),
-            ("Enviar XML Cancelamento por e-mail", Messages.NotMigrated));
+            ("Enviar XML da NFe por e-mail", () => OnSelected(invoice => SendXml(invoice, cancellation: false))),
+            ("Enviar XML Cancelamento por e-mail", () => OnSelected(invoice => SendXml(invoice, cancellation: true))));
         Separator();
         Button("edit", "Carta de Correção", () => OnSelected(Correct));
         Button("useredit", "Trocar vendedor", () => OnSelected(ChangeSeller));
@@ -330,7 +331,8 @@ internal sealed partial class NfeListForm : Form
         {
             Messages.Info(problem.Message);
         }
-        catch (Exception problem) when (problem is IOException or UnauthorizedAccessException)
+        catch (Exception problem) when (problem is IOException or UnauthorizedAccessException
+            or System.ComponentModel.Win32Exception or System.Drawing.Printing.InvalidPrinterException)
         {
             Messages.Error(problem.Message);
         }
@@ -415,12 +417,142 @@ internal sealed partial class NfeListForm : Form
         }
     }
 
+    // UniNFe files what SEFAZ authorised under the month of issue.
+    private static string Authorised(EventContext context, NfeSummary invoice, string suffix) => Path.Combine(
+        context.Config["pBackup"], "Autorizados", invoice.IssueDate?.ToString("yyyyMM") ?? "",
+        invoice.AccessKey + suffix);
+
+    // As VB6: UniDANFe prints from the authorised XML; when it cannot, our own "espelho" is offered.
+    private void PrintDanfe(NfeSummary invoice)
+    {
+        Require(_permissions.Print);
+        var context = Context(invoice);
+        var program = Path.Combine(context.Config["pUniDANFe"], "Unidanfe.exe");
+        var xml = Authorised(context, invoice, "-procNFe.xml");
+        var logo = context.Company["fLogotipo"];
+        var missing = !File.Exists(xml) ? "Arquivo XML não encontrado."
+            : !File.Exists(program) ? "UniDANFe não encontrado. Confira a pasta em Configurações."
+            : "";
+        if (missing == "")
+        {
+            var cancelled = context.Invoice["canc_nProt"] == "" ? 0 : 1;
+            var show = context.Config["DANFEVisualizar"] is { Length: > 0 } value ? value : "0";
+            // The argument style UniDANFe reads, so it is not passed as a list.
+            using var process = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(program)
+            {
+                Arguments = $"I=\"selecionar\" A=\"{xml}\" CC=\"{cancelled}\" M=1 V={show} L=\"{logo}\"",
+                UseShellExecute = false,
+            });
+            return;
+        }
+
+        if (!Messages.Confirm($"{missing}\n\nDeseja visualizar o espelho da nota fiscal?"))
+        {
+            return;
+        }
+
+        var document = _invoices.Load(invoice.AccessKey, needsCharges: false)
+            ?? throw new IssueException("Erro ao localizar a NF-e ou seus itens.");
+        new DanfePrinter(document, logo).Preview(this);
+    }
+
+    private void PrintCancellation(NfeSummary invoice)
+    {
+        Require(_permissions.Print);
+        var row = Context(invoice).Invoice;
+        if (row["canc_nProt"] == "" && row["canc_xJust"] == "")
+        {
+            throw new IssueException("Essa Nota Fiscal não foi cancelada.");
+        }
+
+        CancellationProtocolPrinter.Preview(this, row);
+    }
+
+    private void Consult(NfeSummary invoice)
+    {
+        var context = Context(invoice);
+        if (!Messages.Confirm($"Deseja consultar a SITUAÇÃO CADASTRAL da nota fiscal {invoice.Number}?"))
+        {
+            return;
+        }
+
+        var file = NfeEvents.Situation(context);
+        Messages.Info("Salve o arquivo na pasta de envio do UniNFe para consultar a SEFAZ.");
+        if (!Prompts.SaveText(this, file.Name, file.Lines))
+        {
+            return;
+        }
+
+        // With no status code the list looks for the answer again.
+        _events.Update(invoice.AccessKey, new Dictionary<string, string>
+        {
+            ["cStat"] = "",
+            ["StatusNFe"] = "Consultando a Situação da NFe junto a SEFAZ...",
+        });
+        Reload();
+    }
+
+    // As VB6, each title of the invoice prints the document of its type.
+    private void PrintCharges(NfeSummary invoice)
+    {
+        Require(_permissions.Print);
+        var titles = _invoices.TitleIds(invoice.AccessKey);
+        if (titles.Count == 0)
+        {
+            throw new IssueException("Erro ao localizar a referência da NFe no Financeiro.");
+        }
+
+        foreach (var id in titles)
+        {
+            Finance.TitleDocuments.Print(this, _services, id, DateOnly.FromDateTime(DateTime.Today));
+        }
+    }
+
+    private void SendXml(NfeSummary invoice, bool cancellation)
+    {
+        Require(_permissions.Print);
+        var context = Context(invoice);
+        if (context.Invoice["nProt"].Trim() == "")
+        {
+            throw new IssueException("Nota Fiscal NAO REGISTRADA NA RECEITA FEDERAL. Será impossivel Enviar!");
+        }
+
+        var xml = Authorised(context, invoice, cancellation ? "_110111_01-procEventoNFe.xml" : "-procNFe.xml");
+        if (!File.Exists(xml))
+        {
+            throw new IssueException("Arquivo XML não encontrado. Envio cancelado!");
+        }
+
+        var customer = int.TryParse(context.Invoice["dest_idDest"], out var id) ? id : 0;
+        var company = context.Company["Nome"];
+        var kind = cancellation ? "XML de CANCELAMENTO" : "XML da NFe";
+        using var dialog = new SendMailForm(
+            NfeMail.Compose(context.Invoice, company, xml, cancellation), _invoices.MailAddresses(customer), mail =>
+            {
+                try
+                {
+                    mail.Send(context.Config, company);
+                }
+                catch (IssueException)
+                {
+                    _invoices.LogEmail(invoice.AccessKey, customer, $"Falha no envio do {kind} para {mail.To}");
+                    throw;
+                }
+
+                _invoices.LogEmail(invoice.AccessKey, customer, $"Enviado {kind} com sucesso para {mail.To}");
+            });
+        if (dialog.ShowDialog(this) == DialogResult.OK)
+        {
+            Messages.Info("E-mail enviado com sucesso.");
+        }
+
+        ShowSelected();
+    }
+
     // VB6 copies the file UniNFe keeps in its backup folder.
     private void ExportXml(NfeSummary invoice, string suffix)
     {
-        var source = Path.Combine(
-            Context(invoice).Config["pBackup"], "Autorizados", invoice.IssueDate?.ToString("yyyyMM") ?? "",
-            invoice.AccessKey + suffix);
+        var source = Authorised(Context(invoice), invoice, suffix);
         if (!File.Exists(source))
         {
             throw new IssueException("XML não encontrado!");

@@ -166,7 +166,7 @@ internal sealed class CorrectionForm : CrudForm
         SetEditing(false);
         var file = NfeEvents.Correction(context, _id, _text.Text);
         Messages.Info("Carta de correção gravada.");
-        NfeExport.SaveFile(this, _services, file.Name, file.Lines);
+        NfeExport.SaveAndSend(this, _services, file, context.Config["pEnvio"], "Carta de correção");
     });
 
     protected override void OnPrint() => Guard(() =>

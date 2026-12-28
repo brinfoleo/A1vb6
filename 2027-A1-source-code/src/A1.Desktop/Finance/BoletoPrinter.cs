@@ -10,9 +10,6 @@ internal static class BoletoPrinter
 {
     private static readonly CultureInfo Brazil = CultureInfo.GetCultureInfo("pt-BR");
 
-    // The right edge of the slip on the 210 mm sheet, clear of what desktop printers cannot reach.
-    private const float Right = 195;
-
     public static void Preview(IWin32Window owner, BoletoData data, BoletoCodes codes)
     {
         using var document = Document(data, codes);
@@ -22,32 +19,9 @@ internal static class BoletoPrinter
     public static PrintDocument Document(BoletoData data, BoletoCodes codes) => Document([(data, codes)]);
 
     /// <summary>One print job with a sheet for each slip.</summary>
-    public static PrintDocument Document(IReadOnlyList<(BoletoData Data, BoletoCodes Codes)> slips)
-    {
-        var document = new PrintDocument { DocumentName = "Boleto_" + slips[0].Data.Number.Replace('/', '-') };
-        // Each slip needs a sheet of its own, even on a printer set to use both sides.
-        document.PrinterSettings.Duplex = Duplex.Simplex;
-        var next = 0;
-        document.BeginPrint += (_, _) => next = 0;
-        document.DefaultPageSettings.Margins = new Margins(0, 0, 0, 0);
-        document.OriginAtMargins = false;
-        document.PrintPage += (_, e) =>
-        {
-            var graphics = e.Graphics!;
-            graphics.PageUnit = GraphicsUnit.Millimeter;
-            // A printer starts drawing at its own margin, not at the edge of the sheet; the preview starts at the edge.
-            if (!document.PrintController.IsPreview)
-            {
-                // The margins are given in hundredths of an inch.
-                graphics.TranslateTransform(-e.PageSettings.HardMarginX * 0.254F, -e.PageSettings.HardMarginY * 0.254F);
-            }
-
-            var (data, codes) = slips[next++];
-            Draw(graphics, data, codes);
-            e.HasMorePages = next < slips.Count;
-        };
-        return document;
-    }
+    public static PrintDocument Document(IReadOnlyList<(BoletoData Data, BoletoCodes Codes)> slips) => A4Page.Document(
+        "Boleto_" + slips[0].Data.Number.Replace('/', '-'),
+        [.. slips.Select(slip => (Action<Graphics>)(graphics => Draw(graphics, slip.Data, slip.Codes)))]);
 
     /// <summary>Draws the page; all measures are in millimetres.</summary>
     public static void Draw(Graphics graphics, BoletoData data, BoletoCodes codes)
@@ -62,7 +36,7 @@ internal static class BoletoPrinter
     private static void Cut(Graphics graphics, float y)
     {
         using var pen = new Pen(Color.Gray, 0.1F) { DashStyle = System.Drawing.Drawing2D.DashStyle.Dash };
-        graphics.DrawLine(pen, 10, y, Right, y);
+        graphics.DrawLine(pen, A4Page.Left, y, A4Page.Right, y);
     }
 
     private static void Section(
@@ -87,7 +61,7 @@ internal static class BoletoPrinter
         graphics.DrawString(BoletoRules.BankHeading(data.BankCode), large, Brushes.Black, 58, top);
         // The digitable line ends at the right edge, in a smaller type if it would not fit.
         var line = BoletoRules.FormatLine(codes.DigitableLine);
-        const float Space = Right - 80;
+        const float Space = A4Page.Right - 80;
         var width = graphics.MeasureString(line, large).Width;
         using var fitted = new Font("Arial", width > Space ? 11 * Space / width : 11, FontStyle.Bold);
         using var toRight = new StringFormat { Alignment = StringAlignment.Far, FormatFlags = StringFormatFlags.NoWrap };

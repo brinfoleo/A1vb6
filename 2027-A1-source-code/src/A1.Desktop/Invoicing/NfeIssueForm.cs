@@ -490,7 +490,7 @@ internal sealed partial class NfeIssueForm : Form
             }
         }
 
-        NfeExport.Send(path, source.Config["pEnvio"]);
+        NfeExport.Send(path, source.Config["pEnvio"], "NF-e");
     }
 
     private void ViewPreSale()

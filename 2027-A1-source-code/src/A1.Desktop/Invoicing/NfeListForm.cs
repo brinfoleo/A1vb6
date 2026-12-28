@@ -369,7 +369,7 @@ internal sealed partial class NfeListForm : Form
         var file = NfeEvents.Cancellation(context, reason);
         _events.Cancel(context, reason);
         Messages.Info("Cancelamento registrado.");
-        NfeExport.SaveFile(this, _services, file.Name, file.Lines);
+        NfeExport.SaveAndSend(this, _services, file, context.Config["pEnvio"], "Cancelamento");
         Reload();
     }
 
@@ -396,7 +396,7 @@ internal sealed partial class NfeListForm : Form
         }
 
         var file = NfeEvents.Correction(context, _events.SaveCorrection(context, text), text);
-        NfeExport.SaveFile(this, _services, file.Name, file.Lines);
+        NfeExport.SaveAndSend(this, _services, file, context.Config["pEnvio"], "Carta de correção");
         ShowSelected();
     }
 
@@ -422,38 +422,10 @@ internal sealed partial class NfeListForm : Form
         context.Config["pBackup"], "Autorizados", invoice.IssueDate?.ToString("yyyyMM") ?? "",
         invoice.AccessKey + suffix);
 
-    // As VB6: UniDANFe prints from the authorised XML; when it cannot, our own "espelho" is offered.
     private void PrintDanfe(NfeSummary invoice)
     {
         Require(_permissions.Print);
-        var context = Context(invoice);
-        var program = Path.Combine(context.Config["pUniDANFe"], "Unidanfe.exe");
-        var xml = Authorised(context, invoice, "-procNFe.xml");
-        var logo = context.Company["fLogotipo"];
-        var missing = !File.Exists(xml) ? "Arquivo XML não encontrado."
-            : !File.Exists(program) ? "UniDANFe não encontrado. Confira a pasta em Configurações."
-            : "";
-        if (missing == "")
-        {
-            var cancelled = context.Invoice["canc_nProt"] == "" ? 0 : 1;
-            var show = context.Config["DANFEVisualizar"] is { Length: > 0 } value ? value : "0";
-            // The argument style UniDANFe reads, so it is not passed as a list.
-            using var process = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(program)
-            {
-                Arguments = $"I=\"selecionar\" A=\"{xml}\" CC=\"{cancelled}\" M=1 V={show} L=\"{logo}\"",
-                UseShellExecute = false,
-            });
-            return;
-        }
-
-        if (!Messages.Confirm($"{missing}\n\nDeseja visualizar o espelho da nota fiscal?"))
-        {
-            return;
-        }
-
-        var document = _invoices.Load(invoice.AccessKey, needsCharges: false)
-            ?? throw new IssueException("Erro ao localizar a NF-e ou seus itens.");
-        new DanfePrinter(document, logo).Preview(this);
+        InvoiceActions.PrintDanfe(this, _services, invoice.AccessKey);
     }
 
     private void PrintCancellation(NfeSummary invoice)
@@ -477,7 +449,7 @@ internal sealed partial class NfeListForm : Form
         }
 
         var file = NfeEvents.Situation(context);
-        if (NfeExport.SaveFile(this, _services, file.Name, file.Lines) is null)
+        if (!NfeExport.SaveAndSend(this, _services, file, context.Config["pEnvio"], "Consulta"))
         {
             return;
         }
@@ -562,27 +534,8 @@ internal sealed partial class NfeListForm : Form
         }
     }
 
-    // VB6 formRHFuncionarioTrocarComissao: who earns the commission of an invoice.
-    private void ChangeSeller(NfeSummary invoice)
-    {
-        Require(_services.Permissions.For("formRHFuncionarioTrocarComissao").Edit);
-        using var dialog = new Form
-        {
-            Text = $"Trocar vendedor da NF-e {invoice.Number}", ClientSize = new Size(380, 90), Font = Font,
-            StartPosition = FormStartPosition.CenterParent, FormBorderStyle = FormBorderStyle.FixedDialog,
-            MaximizeBox = false, MinimizeBox = false,
-        };
-        var seller = Grids.Combo(new Point(12, 14), 350);
-        Grids.Fill(seller, _services.Payroll.EmployeeNames());
-        Grids.Select(seller, int.TryParse(Context(invoice).Invoice["ger_Vendedor"], out var current) ? current : 0);
-        var ok = new Button { Text = "&Salvar", DialogResult = DialogResult.OK, Location = new Point(282, 50), Size = new Size(80, 28) };
-        dialog.Controls.AddRange([seller, ok]);
-        if (dialog.ShowDialog(this) == DialogResult.OK && Grids.Id(seller) > 0)
-        {
-            _services.Payroll.ChangeSeller(invoice.AccessKey, Grids.Id(seller));
-            Messages.Info("Registro alterado com sucesso!");
-        }
-    }
+    private void ChangeSeller(NfeSummary invoice) =>
+        InvoiceActions.ChangeSeller(this, _services, invoice.AccessKey, invoice.Number);
 
     private static void Require(bool allowed)
     {
@@ -614,7 +567,7 @@ internal sealed partial class NfeListForm : Form
 
         var path = NfeExport.SaveFile(
             this, _services, NfeText.FileName(document.Header), NfeText.Lines(document), toSend: true);
-        if (path is not null && NfeExport.Send(path, Context(invoice).Config["pEnvio"]))
+        if (path is not null && NfeExport.Send(path, Context(invoice).Config["pEnvio"], "NF-e"))
         {
             // As VB6, the old answer is cleared so the list looks for the new one.
             _events.Update(invoice.AccessKey, new Dictionary<string, string> { ["StatusNFe"] = "" });

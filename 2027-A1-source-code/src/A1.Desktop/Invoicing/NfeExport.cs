@@ -4,7 +4,7 @@ namespace A1.Desktop.Invoicing;
 
 /// <summary>
 /// Writes the UniNFe text files in the storage folder of the settings, as VB6 does: Windows-1252, final line
-/// break. An invoice is then copied to the UniNFe send folder, which transmits it to SEFAZ.
+/// break. The file is then copied to the UniNFe send folder, which transmits it to SEFAZ.
 /// </summary>
 internal static class NfeExport
 {
@@ -59,8 +59,13 @@ internal static class NfeExport
         return chosen;
     }
 
+    /// <summary>Writes the file of an event or a query and sends it. True when it reached the send folder.</summary>
+    public static bool SaveAndSend(
+        IWin32Window owner, Services services, EventFile file, string sendFolder, string subject) =>
+        SaveFile(owner, services, file.Name, file.Lines, toSend: true) is { } path && Send(path, sendFolder, subject);
+
     /// <summary>Copies the file to the UniNFe send folder, as VB6 MoverPastaEnvio_UniNFe. True when done.</summary>
-    public static bool Send(string path, string sendFolder)
+    public static bool Send(string path, string sendFolder, string subject)
     {
         var folder = sendFolder.Trim();
         var problem = "A pasta de envio do UniNFe não está informada nas Configurações.";
@@ -76,7 +81,7 @@ internal static class NfeExport
                         File.Copy(path, target, overwrite: true);
                     }
 
-                    Messages.Info($"NF-e enviada para a pasta do UniNFe:\n{target}");
+                    Messages.Info($"{subject}: arquivo enviado para a pasta do UniNFe.\n{target}");
                     return true;
                 }
 
@@ -88,7 +93,7 @@ internal static class NfeExport
             }
         }
 
-        Messages.Error($"A NF-e NÃO foi enviada.\n\n{problem}\n\nO arquivo está em:\n{path}");
+        Messages.Error($"{subject}: o arquivo NÃO foi enviado.\n\n{problem}\n\nO arquivo está em:\n{path}");
         return false;
     }
 }

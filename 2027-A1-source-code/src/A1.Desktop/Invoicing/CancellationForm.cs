@@ -111,7 +111,7 @@ internal sealed class CancellationForm : CrudForm
         _services.InvoiceEvents.Cancel(context, _reason.Text);
         SetEditing(false);
         Messages.Info("Cancelamento registrado.");
-        NfeExport.SaveFile(this, _services, file.Name, file.Lines);
+        NfeExport.SaveAndSend(this, _services, file, context.Config["pEnvio"], "Cancelamento");
     });
 
     protected override void OnPrint() => Guard(() =>

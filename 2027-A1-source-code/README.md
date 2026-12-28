@@ -61,11 +61,11 @@ bank registration, UniDANFE, a real e-mail server, and Bradesco slips with the b
 ## Layout compared with VB6
 
 Laid out from the VB6 forms: company, settings, users and groups, registers, products, customers, suppliers,
-carriers, pre-sale and its manager, invoice types, recurring titles, NF-e issue, NF-e manager, and the financial manager with
+carriers, pre-sale and its manager, invoice types, recurring titles, NF-e issue, NF-e manager, sales commission, and the financial manager with
 its filter and title screen. The main window has the VB6 menu and icon toolbar.
 
 Still laid out by hand: cash book, batch settlement, pre-sale instalments, voiding NF-e numbers, purchase
-invoices, stock, payroll, commission, time sheet, reports, sign-in and password change.
+invoices, stock, payroll, time sheet, reports, sign-in and password change.
 
 ## Missing
 
@@ -94,7 +94,8 @@ request.
   final consumers, referenced invoices, a different delivery address, a vehicle plate.
 - The UniNFe text files are written to the storage folder of the settings ("Armazenamento de Arquivos").
   An invoice whose type is sent to SEFAZ is then copied to the UniNFe send folder, which **transmits it**,
-  both on issue and on "Solicitar Autorização". The other files have to be copied there by hand.
+  both on issue and on "Solicitar Autorização". Cancellation, correction letter and status query are always
+  copied there, as in VB6. The file for voided numbers has to be copied by hand.
 - Signing in creates this month's recurring titles, as VB6 does.
 - "Registrar BB" talks to the Banco do Brasil API directly, with the `BB_` keys of `A1.cfg`; it says whether it
   is pointing at homologation or production before sending. It has been tested only against a fake bank: try

@@ -20,28 +20,19 @@ internal static class DuplicatePrinter
     }
 
     public static PrintDocument Document(
-        NfeRow title, IReadOnlyDictionary<string, string> company, IReadOnlyDictionary<string, string> payer)
-    {
-        var document = new PrintDocument { DocumentName = "Duplicata_" + title["NumDuplicata"].Replace('/', '-') };
-        document.DefaultPageSettings.Margins = new Margins(0, 0, 0, 0);
-        document.OriginAtMargins = false;
-        document.PrintPage += (_, e) =>
-        {
-            var graphics = e.Graphics!;
-            graphics.PageUnit = GraphicsUnit.Millimeter;
-            Draw(graphics, title, company, payer);
-        };
-        return document;
-    }
+        NfeRow title, IReadOnlyDictionary<string, string> company, IReadOnlyDictionary<string, string> payer) =>
+        A4Page.Document(
+            "Duplicata_" + title["NumDuplicata"].Replace('/', '-'),
+            [graphics => Draw(graphics, title, company, payer)]);
 
     public static void Draw(
         Graphics graphics, NfeRow title, IReadOnlyDictionary<string, string> company,
         IReadOnlyDictionary<string, string> payer)
     {
-        Copy(graphics, title, company, payer, 10);
+        Copy(graphics, title, company, payer, 8);
         using var cut = new Pen(Color.Gray, 0.1F) { DashStyle = System.Drawing.Drawing2D.DashStyle.Dash };
-        graphics.DrawLine(cut, 10, 148, 200, 148);
-        Copy(graphics, title, company, payer, 158);
+        graphics.DrawLine(cut, A4Page.Left, 148.5F, A4Page.Right, 148.5F);
+        Copy(graphics, title, company, payer, 155);
     }
 
     private static void Copy(
@@ -75,33 +66,33 @@ internal static class DuplicatePrinter
             $"{Company("Lgr")}, {Company("Nro")} - {Company("Bairro")} - {Company("Mun")}/{Company("UF")}\n" +
             $"CNPJ {Company("CNPJ")}   IE {Company("IE")}   Fone {Company("Fone")}",
             value, Brushes.Black, 10, top + 6);
-        graphics.DrawString("DUPLICATA", bold, Brushes.Black, 165, top);
-        graphics.DrawString("Emissão: " + Day(title["Emissao"]), value, Brushes.Black, 165, top + 6);
+        graphics.DrawString("DUPLICATA", bold, Brushes.Black, 160, top);
+        graphics.DrawString("Emissão: " + Day(title["Emissao"]), value, Brushes.Black, 160, top + 6);
 
-        Box(10, 17, 38, 11, "N. DA FATURA", title["NumFatura"]);
-        Box(48, 17, 38, 11, "VALOR DA FATURA", Money(Number(title["VlFatura"])));
-        Box(86, 17, 38, 11, "N. DA DUPLICATA", title["NumDuplicata"]);
-        Box(124, 17, 38, 11, "VALOR DA DUPLICATA", Money(charged));
-        Box(162, 17, 38, 11, "VENCIMENTO", Day(title["Vencimento"]));
+        Box(10, 17, 37, 11, "N. DA FATURA", title["NumFatura"]);
+        Box(47, 17, 37, 11, "VALOR DA FATURA", Money(Number(title["VlFatura"])));
+        Box(84, 17, 37, 11, "N. DA DUPLICATA", title["NumDuplicata"]);
+        Box(121, 17, 37, 11, "VALOR DA DUPLICATA", Money(charged));
+        Box(158, 17, 37, 11, "VENCIMENTO", Day(title["Vencimento"]));
 
-        Box(10, 30, 190, 11, "SACADO", title["Nome"]);
-        Box(10, 41, 190, 11, "ENDEREÇO", $"{Payer("xLgr")} {Payer("nro")} {Payer("xCpl")}".Trim());
+        Box(10, 30, 185, 11, "SACADO", title["Nome"]);
+        Box(10, 41, 185, 11, "ENDEREÇO", $"{Payer("xLgr")} {Payer("nro")} {Payer("xCpl")}".Trim());
         Box(10, 52, 95, 11, "MUNICÍPIO", Payer("xMun"));
         Box(105, 52, 20, 11, "ESTADO", Payer("UF"));
-        Box(125, 52, 75, 11, "CEP", Payer("CEP"));
+        Box(125, 52, 70, 11, "CEP", Payer("CEP"));
         Box(10, 63, 95, 11, "CNPJ / CPF", title["CNPJ"]);
-        Box(105, 63, 95, 11, "INSCRIÇÃO ESTADUAL", Payer("IE"));
+        Box(105, 63, 90, 11, "INSCRIÇÃO ESTADUAL", Payer("IE"));
 
         var words = AmountInWords.Reais(charged).ToUpper(Brazil) + " ";
-        Box(10, 76, 190, 14, "VALOR POR EXTENSO", words.PadRight(160, '*'));
-        Box(10, 92, 190, 14, "OBSERVAÇÕES", title["Obs"]);
+        Box(10, 76, 185, 14, "VALOR POR EXTENSO", words.PadRight(160, '*'));
+        Box(10, 92, 185, 14, "OBSERVAÇÕES", title["Obs"]);
         graphics.DrawString(
             "Reconheço(emos) a exatidão desta duplicata de venda mercantil, na importância acima, que pagarei(emos) " +
             "à empresa emitente ou à sua ordem, na praça e vencimento indicados.",
-            value, Brushes.Black, new RectangleF(10, top + 109, 190, 10));
+            value, Brushes.Black, new RectangleF(10, top + 109, 185, 10));
         graphics.DrawLine(pen, 10, top + 128, 60, top + 128);
         graphics.DrawString("Data do aceite", label, Brushes.Black, 10, top + 129);
-        graphics.DrawLine(pen, 90, top + 128, 200, top + 128);
+        graphics.DrawLine(pen, 90, top + 128, A4Page.Right, top + 128);
         graphics.DrawString("Assinatura do sacado", label, Brushes.Black, 90, top + 129);
     }
 }

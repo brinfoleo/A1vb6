@@ -18,8 +18,12 @@ public sealed class PayrollRepository(Database database, Session session) : IPay
     public IReadOnlyList<LookupItem> EmployeeNames() =>
         [.. Employees().Select(e => new LookupItem(e.Id, $"{e.Id:0000} - {e.Name}"))];
 
-    public IReadOnlyList<Employee> Employees() => database.Query(
-        "SELECT * FROM rhfuncionariocadastro WHERE Id_Empresa = @company ORDER BY xNome",
+    public IReadOnlyList<Employee> Employees() => Employees("");
+
+    public IReadOnlyList<Employee> Sellers() => Employees(" AND Comissao IS NOT NULL AND Comissao <> 0");
+
+    private IReadOnlyList<Employee> Employees(string condition) => database.Query(
+        $"SELECT * FROM rhfuncionariocadastro WHERE Id_Empresa = @company{condition} ORDER BY xNome",
         r =>
         {
             var row = NfeRepository.ReadRow(r);
@@ -77,15 +81,10 @@ public sealed class PayrollRepository(Database database, Session session) : IPay
             "n.Id_Empresa = @company AND n.ide_tpNF = 1 AND n.ide_natOp = 'VENDA' " +
             "AND n.ger_Vendedor = @employee AND n.canc_nProt IS NULL";
         var parameters = new List<(string, object?)> { Company, ("@employee", filter.EmployeeId) };
-        if (filter.FiscalOnly)
-        {
-            conditions += " AND n.movFisco = 1";
-        }
-
-        if (filter.FinancialOnly)
-        {
-            conditions += " AND n.movFinanceiro = 1";
-        }
+        // As VB6, an unticked box lists the invoices without that movement.
+        conditions += " AND n.movFisco = @fiscal AND n.movFinanceiro = @financial";
+        parameters.AddRange(
+            [("@fiscal", filter.FiscalOnly ? 1 : 0), ("@financial", filter.FinancialOnly ? 1 : 0)]);
 
         if (filter.FirstNumber is { } first && filter.LastNumber is { } last)
         {
@@ -103,7 +102,7 @@ public sealed class PayrollRepository(Database database, Session session) : IPay
         // The test database has no indexes, so the items are read once for all invoices instead of joined.
         var invoices = database.Query(
             $"SELECT n.IdNFe, n.ide_nNF, n.ide_dEmi, n.dest_xNome, n.total_vProd FROM faturamentonfe n " +
-            $"WHERE {conditions} ORDER BY n.ide_nNF LIMIT 2000",
+            $"WHERE {conditions} ORDER BY n.ide_nNF",
             NfeRepository.ReadRow, [.. parameters]);
         if (invoices.Count == 0)
         {
@@ -111,25 +110,35 @@ public sealed class PayrollRepository(Database database, Session session) : IPay
         }
 
         var keys = invoices.Select((invoice, i) => ($"@k{i}", (object?)invoice["IdNFe"])).ToList();
-        var commission = database.Query(
-                "SELECT IdNFe, comissao_vComissao FROM faturamentonfeitens WHERE Id_Empresa = @company " +
-                $"AND IdNFe IN ({string.Join(", ", keys.Select(k => k.Item1))})",
+        var items = database.Query(
+                "SELECT Id, IdNFe, det_xProd, det_vProd, comissao_pComissao, comissao_vComissao " +
+                "FROM faturamentonfeitens WHERE Id_Empresa = @company " +
+                $"AND IdNFe IN ({string.Join(", ", keys.Select(k => k.Item1))}) ORDER BY Id",
                 NfeRepository.ReadRow, [Company, .. keys])
-            .GroupBy(row => row["IdNFe"])
-            .ToDictionary(g => g.Key, g => g.Sum(row => Number(row["comissao_vComissao"])));
+            .ToLookup(
+                row => row["IdNFe"],
+                row => new CommissionItem(
+                    Integer(row["Id"]), row["det_xProd"], Number(row["det_vProd"]),
+                    Number(row["comissao_pComissao"]), Number(row["comissao_vComissao"])));
         return
         [
             .. invoices.Select(row => new CommissionInvoice(
-                row["ide_nNF"],
+                row["IdNFe"], row["ide_nNF"],
                 DateOnly.TryParse(row["ide_dEmi"], CultureInfo.InvariantCulture, out var date)
                     ? date.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture) : "",
-                row["dest_xNome"], Number(row["total_vProd"]), commission.GetValueOrDefault(row["IdNFe"]))),
+                row["dest_xNome"], Number(row["total_vProd"]), [.. items[row["IdNFe"]]])),
         ];
     }
 
     public void ChangeSeller(string accessKey, int employeeId) => database.Execute(
         "UPDATE faturamentonfe SET ger_Vendedor = @employee WHERE Id_Empresa = @company AND IdNFe = @key",
         Company, ("@employee", employeeId), ("@key", accessKey));
+
+    public void ChangeCommission(int itemId, decimal rate, decimal value) => database.Execute(
+        "UPDATE faturamentonfeitens SET comissao_pComissao = @rate, comissao_vComissao = @value " +
+        "WHERE Id_Empresa = @company AND Id = @id",
+        Company, ("@id", itemId), ("@rate", rate.ToString("0.000", CultureInfo.InvariantCulture)),
+        ("@value", value.ToString("0.00", CultureInfo.InvariantCulture)));
 
     private static int Integer(string value) => int.TryParse(value, out var number) ? number : 0;
 

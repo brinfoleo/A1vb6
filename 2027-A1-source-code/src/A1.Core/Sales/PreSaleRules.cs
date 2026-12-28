@@ -113,4 +113,25 @@ public static class PreSaleRules
         var digits = new string([.. text.Trim().TakeWhile(char.IsAsciiDigit)]);
         return int.TryParse(digits, out var code) ? code : null;
     }
+
+    /// <summary>
+    /// Signature and job title printed for the seller. <paramref name="find"/> reads an employee by code, in the
+    /// current company or in any of them. The code itself is never printed.
+    /// </summary>
+    public static (string Name, string Role) Seller(
+        string salesRep, Func<int, bool, IReadOnlyDictionary<string, string>?> find)
+    {
+        var code = EmployeeCode(salesRep);
+        var employee = code is { } id ? find(id, false) ?? find(id, true) : null;
+        if (employee is null)
+        {
+            return (code is null ? salesRep : "", "");
+        }
+
+        string Value(string column) => employee.TryGetValue(column, out var value) ? value : "";
+        var name = Value("Assinatura") is var signature && !string.IsNullOrWhiteSpace(signature)
+            ? signature
+            : Value("xNome");
+        return (name, Value("Cargo").TrimStart("0123456789 -".ToCharArray()).Trim());
+    }
 }

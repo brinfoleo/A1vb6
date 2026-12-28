@@ -366,7 +366,8 @@ internal sealed class PreSalePrinter(Services services, PreSale preSale, bool wi
         Text(g, preSale.FreightPaidByRecipient ? "1 - Destinatário" : "0 - Emitente", Left, top, 1562, 2908, 2689,
             bold: true);
 
-        var (seller, role) = Seller();
+        var (seller, role) = PreSaleRules.Seller(preSale.SalesRep,
+            (code, anyCompany) => services.Rows.Get("rhfuncionariocadastro", code, shared: anyCompany));
         Box(g, top, 6874, 2267, 3540, 919);
         Text(g, "Vendedor", Left, top, 6942, 2290, 3393, alignment: StringAlignment.Center);
         Text(g, seller, Left, top, 6942, 2725, 3393, bold: true, alignment: StringAlignment.Center);
@@ -384,20 +385,6 @@ internal sealed class PreSalePrinter(Services services, PreSale preSale, bool wi
             Box(g, top, x, 5321, width, 630);
             Text(g, caption, Left, top, x, 5330, width, alignment: StringAlignment.Center);
         }
-    }
-
-    // The signature and the job title of the employee whose code heads the seller's name.
-    private (string Name, string Role) Seller()
-    {
-        if (PreSaleRules.EmployeeCode(preSale.SalesRep) is not { } code
-            || services.Rows.Get("rhfuncionariocadastro", code) is not { } employee)
-        {
-            return (preSale.SalesRep, "");
-        }
-
-        string Value(string column) => employee.TryGetValue(column, out var value) ? value : "";
-        var name = Value("Assinatura") is { Length: > 0 } signature ? signature : Value("xNome");
-        return (name, Value("Cargo").TrimStart("0123456789 -".ToCharArray()).Trim());
     }
 
     private static void Footer(Graphics g, int page, int pages)

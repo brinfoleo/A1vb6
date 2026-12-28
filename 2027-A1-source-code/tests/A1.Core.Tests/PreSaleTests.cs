@@ -63,4 +63,23 @@ public class PreSaleTests
     [InlineData("SOMEONE", null)]
     public void EmployeeCodeIsTheLeadingDigits(string text, int? expected) =>
         Assert.Equal(expected, PreSaleRules.EmployeeCode(text));
+
+    private static Dictionary<string, string> Employee(string signature) =>
+        new() { ["xNome"] = "FULL NAME", ["Assinatura"] = signature, ["Cargo"] = "001 - SELLER" };
+
+    [Fact]
+    public void SellerSignsEvenWhenRegisteredInAnotherCompany() =>
+        Assert.Equal(("SIGNATURE", "SELLER"),
+            PreSaleRules.Seller("0006", (_, anyCompany) => anyCompany ? Employee("SIGNATURE") : null));
+
+    [Fact]
+    public void SellerWithoutSignatureSignsWithTheName() =>
+        Assert.Equal(("FULL NAME", "SELLER"), PreSaleRules.Seller("6", (_, _) => Employee("")));
+
+    [Theory]
+    [InlineData("0006", "")]
+    [InlineData("006 - SOMEONE", "")]
+    [InlineData("SOMEONE", "SOMEONE")]
+    public void UnknownSellerNeverPrintsTheCode(string salesRep, string expected) =>
+        Assert.Equal((expected, ""), PreSaleRules.Seller(salesRep, (_, _) => null));
 }

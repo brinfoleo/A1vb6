@@ -220,6 +220,11 @@ Finance, stock and payroll:
   printing. Without the XML, the stored invoice can be previewed, marked "SEM VALOR FISCAL" or "CANCELADA".
   The prices printed are those of the XML, which assumes that the agreed price already includes IBS and CBS.
   No landscape model, QR code or PDF of its own (use "Microsoft Print to PDF").
+- In stock maintenance the quantity, unit value and total can all be typed, and the missing figure is calculated; VB6
+  only multiplies. The typed total is stored as it is.
+- The tax manager adds the IBS/CBS base, state and city IBS, CBS and IS, on screen and on both printed registers.
+  For purchases they come from the stored XML, so a note without one shows zero. The ICMS of a purchase counts the
+  Simples Nacional credit once; VB6 shows it twice on the line.
 - "Recalcular Saldo" of the account statement adds up the chosen account only and asks before saving; VB6 mixes all
   accounts. "Consultar NFe" shows the newest invoice with the number typed.
 - The duplicata, the cancellation protocol and the correction letter are new, simpler layouts.

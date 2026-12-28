@@ -20,6 +20,42 @@ public sealed record StockMovement(
     public string AccessKey { get; init; } = "";
 
     public int NameId { get; init; }
+
+    /// <summary>The total as typed; null when it is simply quantity times unit value.</summary>
+    public decimal? Total { get; init; }
+}
+
+public enum MovementField
+{
+    Quantity,
+    UnitValue,
+    Total,
+}
+
+public readonly record struct MovementValues(decimal Quantity, decimal UnitValue, decimal Total)
+{
+    /// <summary>
+    /// Works out the figures the user did not type. <paramref name="priceGiven"/> is the money figure typed last,
+    /// unit value or total: it is the one kept when the quantity changes.
+    /// </summary>
+    public MovementValues After(MovementField edited, MovementField priceGiven)
+    {
+        static decimal Round(decimal value, int decimals) => Math.Round(value, decimals, MidpointRounding.AwayFromZero);
+
+        var fromTotal = edited == MovementField.Total
+            || edited == MovementField.Quantity && Total > 0 && (priceGiven == MovementField.Total || UnitValue == 0);
+        if (fromTotal)
+        {
+            return Quantity > 0 ? this with { UnitValue = Round(Total / Quantity, 2) }
+                : UnitValue > 0 ? this with { Quantity = Round(Total / UnitValue, 3) }
+                : this;
+        }
+
+        return Quantity == 0 && Total > 0 && edited == MovementField.UnitValue && priceGiven == MovementField.Total
+            && UnitValue > 0
+            ? this with { Quantity = Round(Total / UnitValue, 3) }
+            : this with { Total = Round(Quantity * UnitValue, 2) };
+    }
 }
 
 public interface IStockRepository

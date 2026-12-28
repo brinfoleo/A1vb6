@@ -35,6 +35,7 @@ internal sealed class Services(Database database, Session session, A1.Core.Finan
         ?.GetValueOrDefault("MenuManutencaoTabelas") is not (null or "" or "0" or "False");
 
     public int UserId => session.UserId;
+    public ITaxRepository Taxes { get; } = new TaxRepository(database, session);
     public A1.Core.Reports.IReportRepository Reports { get; } = new ReportRepository(database, session);
     public A1.Core.Invoicing.IEntryRepository Entries { get; } = new EntryRepository(database, session);
     public INfeRepository Invoices { get; } = new NfeRepository(database, session);

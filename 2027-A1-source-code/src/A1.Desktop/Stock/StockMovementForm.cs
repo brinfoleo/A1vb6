@@ -32,7 +32,10 @@ internal sealed class StockMovementForm : Form
         };
         var quantity = Number(100, 90, 3);
         var unitValue = Number(280, 90, 2);
-        var total = new TextBox { Location = new Point(440, 90), Width = 100, ReadOnly = true };
+        var total = Number(440, 90, 2);
+        // The money figure typed last, and a flag so that a calculated figure is not taken as typed.
+        var priceGiven = MovementField.UnitValue;
+        var calculating = false;
         var document = new TextBox { Location = new Point(100, 118), Width = 120, MaxLength = 30 };
         var taxId = new TextBox { Location = new Point(440, 118), Width = 100, MaxLength = 20 };
         var name = new TextBox { Location = new Point(100, 144), Width = 440, MaxLength = 100 };
@@ -40,9 +43,32 @@ internal sealed class StockMovementForm : Form
 
         bool Adding() => type.Text.Contains("[SOMAR", StringComparison.Ordinal);
 
+        void Show(NumericUpDown box, decimal value) => box.Value = Math.Clamp(value, 0, box.Maximum);
+
+        void Calculate(MovementField edited)
+        {
+            if (calculating)
+            {
+                return;
+            }
+
+            calculating = true;
+            // Reading Value takes in what is still being typed.
+            var values = new MovementValues(quantity.Value, unitValue.Value, total.Value).After(edited, priceGiven);
+            Show(quantity, values.Quantity);
+            Show(unitValue, values.UnitValue);
+            Show(total, values.Total);
+            if (edited != MovementField.Quantity)
+            {
+                priceGiven = edited;
+            }
+
+            calculating = false;
+            Recalculate();
+        }
+
         void Recalculate()
         {
-            total.Text = (quantity.Value * unitValue.Value).ToString("#,##0.00", brazil);
             before.Text = product?.Balance.ToString("#,##0.000", brazil) ?? "";
             after.Text = product is null || Grids.Id(type) == 0
                 ? ""
@@ -56,8 +82,16 @@ internal sealed class StockMovementForm : Form
             {
                 product = chosen;
                 description.Text = $"{chosen.Id} - {chosen.Reference} {chosen.Description}";
-                unitValue.Value = Math.Clamp(Math.Round(chosen.Cost, 2), 0, unitValue.Maximum);
-                Recalculate();
+                // A total already typed is kept; otherwise the cost of the product is suggested.
+                if (priceGiven == MovementField.Total && total.Value > 0)
+                {
+                    Recalculate();
+                }
+                else
+                {
+                    Show(unitValue, Math.Round(chosen.Cost, 2));
+                    Calculate(MovementField.UnitValue);
+                }
             }
         }
 
@@ -69,7 +103,10 @@ internal sealed class StockMovementForm : Form
             name.Clear();
             taxId.Clear();
             notes.Clear();
-            quantity.Value = unitValue.Value = 0;
+            calculating = true;
+            quantity.Value = unitValue.Value = total.Value = 0;
+            calculating = false;
+            priceGiven = MovementField.UnitValue;
             type.SelectedIndex = 0;
             Recalculate();
         }
@@ -86,7 +123,7 @@ internal sealed class StockMovementForm : Form
             {
                 var balance = stock.Move(new StockMovement(
                     product?.Id ?? 0, Grids.Id(type), DateOnly.FromDateTime(date.Value), document.Text, name.Text,
-                    taxId.Text, quantity.Value, unitValue.Value, notes.Text));
+                    taxId.Text, quantity.Value, unitValue.Value, notes.Text) { Total = total.Value });
                 Messages.Info($"Registro gravado com sucesso!\nNovo saldo: {balance.ToString("#,##0.000", brazil)}");
                 Clear();
             }
@@ -106,8 +143,12 @@ internal sealed class StockMovementForm : Form
             C("Obs:", 10, 173), notes, Grids.Button("&Salvar", 334, 290, Save), Grids.Button("&Cancelar", 440, 290, Clear),
         ]);
         type.SelectedIndexChanged += (_, _) => Recalculate();
-        quantity.ValueChanged += (_, _) => Recalculate();
-        unitValue.ValueChanged += (_, _) => Recalculate();
+        quantity.ValueChanged += (_, _) => Calculate(MovementField.Quantity);
+        unitValue.ValueChanged += (_, _) => Calculate(MovementField.UnitValue);
+        total.ValueChanged += (_, _) => Calculate(MovementField.Total);
+        // Tab goes from the quantity to the total, the usual way of typing a movement.
+        total.TabIndex = quantity.TabIndex + 1;
+        unitValue.TabIndex = total.TabIndex + 1;
         Shown += (_, _) =>
         {
             if (!permissions.View)

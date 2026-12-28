@@ -89,7 +89,7 @@ internal sealed class MainForm : Form
                     Screen("Ajustar/Calcular Comissão", s => new A1.Desktop.Payroll.CommissionForm(s))),
                 Screen("Folha de Ponto", s => new A1.Desktop.Payroll.TimesheetForm(s))),
             SubMenu("T&ributos",
-                Pending("Gerenciador de Tributos"),
+                Screen("Gerenciador de Tributos", s => new A1.Desktop.Taxes.TaxManagerForm(s)),
                 SubMenu("Cadastro",
                     Screen("Código País", s => new CountryForm(s)),
                     Screen("Código UF e ICMS", s => new StateTaxForm(s)),

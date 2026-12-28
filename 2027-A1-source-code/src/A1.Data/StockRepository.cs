@@ -155,7 +155,7 @@ public sealed class StockRepository(Database database, Session session) : IStock
             ("@description", Text("Movimentação automatica pelo sistema")), ("@quantity", Quantity(quantity)),
             ("@unit", Text(product["Unidade"])),
             ("@value", movement.UnitValue.ToString("0.00", CultureInfo.InvariantCulture)),
-            ("@total", (movement.UnitValue * movement.Quantity).ToString("0.00", CultureInfo.InvariantCulture)),
+            ("@total", (movement.Total ?? movement.UnitValue * movement.Quantity).ToString("0.00", CultureInfo.InvariantCulture)),
             ("@movement", adding ? "SOMAR (+)" : "SUBTRAIR (-)"), ("@balance", Quantity(balance)),
             ("@notes", Text(movement.Notes)), ("@name", Text(movement.Name)), ("@taxId", Text(movement.TaxId)), ("@nameId", movement.NameId),
             ("@key", movement.AccessKey == "" ? null : movement.AccessKey));

@@ -75,7 +75,7 @@ invoices, stock, payroll, time sheet, reports, sign-in and password change.
 - Writing the UniNFe configuration file when the settings are saved; testing the e-mail server and reading the
   digital certificate from that screen.
 - Sending anything by email other than the invoice XML (the pre-sale, for instance).
-- E-mail through port 465 (implicit TLS). Port 587 is encrypted; other ports are not.
+- E-mail through port 465 (implicit TLS). Port 587 is encrypted when the server offers it; otherwise, and on other ports, the message and password go unencrypted, as in VB6.
 - Tax manager, data import and export, company data export.
 - Pre-sale batch generation; purchase orders (the VB6 table is empty).
 - The "Consultar NFe" screen.

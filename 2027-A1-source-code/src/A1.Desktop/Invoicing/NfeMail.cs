@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Net;
 using System.Net.Mail;
+using A1.Core.Common;
 using A1.Core.Invoicing;
 
 namespace A1.Desktop.Invoicing;
@@ -60,13 +61,10 @@ internal sealed record NfeMail(string To, string Subject, string Body, string At
 
             using var file = new Attachment(Attachment);
             message.Attachments.Add(file);
-            using var client = new SmtpClient(host, port) { EnableSsl = port == 587, Timeout = 60_000 };
-            if (config["MailLogin"].Trim() is { Length: > 0 } login)
-            {
-                client.Credentials = new NetworkCredential(login, config["MailSenha"]);
-            }
-
-            client.Send(message);
+            var credentials = config["MailLogin"].Trim() is { Length: > 0 } login
+                ? new NetworkCredential(login, config["MailSenha"])
+                : null;
+            MailDelivery.Send(message, host, port, credentials, secure: port == 587);
         }
         catch (Exception e) when (e is SmtpException or FormatException or InvalidOperationException or IOException)
         {

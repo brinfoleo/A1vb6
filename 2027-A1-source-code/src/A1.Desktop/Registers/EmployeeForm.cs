@@ -15,7 +15,11 @@ internal sealed partial class EmployeeForm : TableForm
         "RGEmissao", "TitEleitor", "PIS", "RGExpedidor",
     ];
 
-    public EmployeeForm(Services services) : base(services, new("rhfuncionariocadastro", Columns))
+    // The search shows who the employee is and where they live, never pay or bank details.
+    private static readonly string[] SearchOnly = ["xNome", "CPF", "Lgr", "Nro", "Cpl", "Bairro", "Mun", "UF"];
+
+    public EmployeeForm(Services services)
+        : base(services, new("rhfuncionariocadastro", Columns, SearchOnly: SearchOnly))
     {
         InitializeComponent();
         cboUF.DropDown += (_, _) => cboUF.Reload(services.Lookups.States());

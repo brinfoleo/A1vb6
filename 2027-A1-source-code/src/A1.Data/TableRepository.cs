@@ -19,7 +19,7 @@ public sealed class TableRepository(Database database, Session session, TableDef
 
     protected override string TaxIdColumn => "Id";
 
-    protected override string[] SearchColumns => ["Id", .. table.Columns];
+    protected override string[] SearchColumns => ["Id", .. table.SearchOnly ?? table.Columns];
 
     protected override int IdOf(Row record) => record.Id;
 
@@ -33,7 +33,7 @@ public sealed class TableRepository(Database database, Session session, TableDef
 
     public IReadOnlyList<Row> List(string orderBy, int limit = 0)
     {
-        var order = SearchColumns.Single(c => c.Equals(orderBy, StringComparison.OrdinalIgnoreCase));
+        var order = table.Columns.Prepend("Id").Single(c => c.Equals(orderBy, StringComparison.OrdinalIgnoreCase));
         var filter = table.SharedRead ? "" : " WHERE Id_Empresa = @company";
         var top = limit > 0 ? $" LIMIT {limit}" : "";
         return Database.Query(

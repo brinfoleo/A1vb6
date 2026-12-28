@@ -117,15 +117,15 @@ public sealed class PreSaleRepository(Database database, Session session) : IPre
 
     public ProductForSale? Product(int id) => database.Query(
         "SELECT Id, Referencia, Descricao, Unidade, NCM, ICMSCST, Preco, IPIAliquota FROM estoqueproduto " +
-        "WHERE Id_Empresa = @company AND Id = @id",
+        "WHERE Id_Empresa = @company AND Id = @id" + DefaultWarehouse.Condition,
         r => new ProductForSale(
             r.Number("Id"), r.Text("Referencia"), r.Text("Descricao"), r.Text("Unidade"), r.Text("NCM"),
             r.Text("ICMSCST"), ProductRules.Number(r.Text("Preco")), ProductRules.Number(r.Text("IPIAliquota"))),
-        Scope, ("@id", id)).FirstOrDefault();
+        Scope, ("@id", id), DefaultWarehouse.Parameter(database, session)).FirstOrDefault();
 
     public IReadOnlyList<LookupItem> Products(string descriptionPrefix, int warehouse) => database.Query(
         "SELECT Id, Descricao FROM estoqueproduto WHERE Status = 'ATIVO' AND Id_Empresa = @company " +
-        "AND Deposito = @warehouse AND Descricao LIKE @prefix ORDER BY Descricao LIMIT 200",
+        "AND Descricao LIKE @prefix" + DefaultWarehouse.Condition + " ORDER BY Descricao LIMIT 200",
         r => new LookupItem(r.Number("Id"), $"{r.Number("Id"):000000}  {r.Text("Descricao")}"),
         Scope, ("@warehouse", warehouse), ("@prefix", descriptionPrefix.Replace("%", "\\%") + "%"));
 
@@ -348,6 +348,7 @@ public sealed class PreSaleRepository(Database database, Session session) : IPre
     private sealed class Catalogue(Database database, Session session) : RecordRepository<ProductForSale>(database, session)
     {
         protected override string Table => "estoqueproduto";
+        protected override bool DefaultWarehouseOnly => true;
         protected override string TaxIdColumn => "Id";
         protected override string[] SearchColumns => ["Id", "Descricao", "Referencia", "NCM", "Saldo", "Preco"];
         protected override int IdOf(ProductForSale record) => record.Id;

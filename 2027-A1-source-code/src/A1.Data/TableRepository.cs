@@ -15,6 +15,8 @@ public sealed class TableRepository(Database database, Session session, TableDef
 
     protected override bool HasUserColumn => table.HasUserColumn;
 
+    protected override bool DefaultWarehouseOnly => table.DefaultWarehouseOnly;
+
     protected override string TaxIdColumn => "Id";
 
     protected override string[] SearchColumns => ["Id", .. table.Columns];

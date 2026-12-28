@@ -46,8 +46,9 @@ public sealed class ProductRepository(Database database, Session session) : IPro
         r => r.Text("milimetro"), ("@inches", inches)).FirstOrDefault() ?? "");
 
     public string Description(int productId) => database.Query(
-        "SELECT Descricao FROM estoqueproduto WHERE Id_Empresa = @company AND Id = @id",
-        r => r.Text("Descricao"), Company, ("@id", productId)).FirstOrDefault() ?? "";
+        "SELECT Descricao FROM estoqueproduto WHERE Id_Empresa = @company AND Id = @id" + DefaultWarehouse.Condition,
+        r => r.Text("Descricao"), Company, ("@id", productId),
+        DefaultWarehouse.Parameter(database, session)).FirstOrDefault() ?? "";
 
     public bool IsKit(int productId) => Components(productId).Count > 0;
 

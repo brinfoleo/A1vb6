@@ -75,8 +75,8 @@ internal sealed class DisableNumbersForm : Form
             {
                 var file = services.InvoiceEvents.Disable(
                     chosen.Id, (int)first.Value, (int)last.Value, DateOnly.FromDateTime(date.Value), reason.Text);
-                Messages.Info("Números registrados. Salve o arquivo na pasta de envio do UniNFe.");
-                Prompts.SaveText(this, file.Name, file.Lines);
+                Messages.Info("Números registrados.");
+                NfeExport.SaveFile(this, services, file.Name, file.Lines);
                 reason.Clear();
             }
             catch (IssueException problem)

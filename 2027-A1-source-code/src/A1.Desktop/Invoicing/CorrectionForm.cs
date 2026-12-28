@@ -165,8 +165,8 @@ internal sealed class CorrectionForm : CrudForm
         _number.Text = _id.ToString(CultureInfo.InvariantCulture);
         SetEditing(false);
         var file = NfeEvents.Correction(context, _id, _text.Text);
-        Messages.Info("Carta de correção gravada. Salve o arquivo na pasta de envio do UniNFe para enviá-la à SEFAZ.");
-        Prompts.SaveText(this, file.Name, file.Lines);
+        Messages.Info("Carta de correção gravada.");
+        NfeExport.SaveFile(this, _services, file.Name, file.Lines);
     });
 
     protected override void OnPrint() => Guard(() =>

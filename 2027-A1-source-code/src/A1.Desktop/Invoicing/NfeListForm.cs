@@ -368,8 +368,8 @@ internal sealed partial class NfeListForm : Form
 
         var file = NfeEvents.Cancellation(context, reason);
         _events.Cancel(context, reason);
-        Messages.Info("Cancelamento registrado. Salve o arquivo na pasta de envio do UniNFe para enviá-lo à SEFAZ.");
-        Prompts.SaveText(this, file.Name, file.Lines);
+        Messages.Info("Cancelamento registrado.");
+        NfeExport.SaveFile(this, _services, file.Name, file.Lines);
         Reload();
     }
 
@@ -396,7 +396,7 @@ internal sealed partial class NfeListForm : Form
         }
 
         var file = NfeEvents.Correction(context, _events.SaveCorrection(context, text), text);
-        Prompts.SaveText(this, file.Name, file.Lines);
+        NfeExport.SaveFile(this, _services, file.Name, file.Lines);
         ShowSelected();
     }
 
@@ -477,8 +477,7 @@ internal sealed partial class NfeListForm : Form
         }
 
         var file = NfeEvents.Situation(context);
-        Messages.Info("Salve o arquivo na pasta de envio do UniNFe para consultar a SEFAZ.");
-        if (!Prompts.SaveText(this, file.Name, file.Lines))
+        if (NfeExport.SaveFile(this, _services, file.Name, file.Lines) is null)
         {
             return;
         }
@@ -596,7 +595,7 @@ internal sealed partial class NfeListForm : Form
         }
     }
 
-    // Writes the UniNFe text file of the invoice where the user chooses.
+    // "Solicitar Autorização": writes the text file of the invoice again and sends it, as VB6 does.
     private void Export(NfeSummary invoice)
     {
         Require(_permissions.Print);
@@ -610,13 +609,19 @@ internal sealed partial class NfeListForm : Form
             throw new IssueException("Erro ao localizar NF-e, seus itens ou a cobrança.");
         }
 
-        if (invoice.Production && !Messages.Confirm(
-            $"A NF-e {invoice.Number} é de PRODUÇÃO. Se o arquivo for colocado na pasta do UniNFe, ele será enviado " +
-            "à SEFAZ. Deseja gerar o arquivo?"))
+        var production = invoice.Production ? " de PRODUÇÃO" : "";
+        if (!Messages.Confirm($"Deseja realmente enviar a NF-e {invoice.Number}{production} à Receita Federal?"))
         {
             return;
         }
 
-        NfeExport.Save(this, document);
+        var path = NfeExport.SaveFile(
+            this, _services, NfeText.FileName(document.Header), NfeText.Lines(document), toSend: true);
+        if (path is not null && NfeExport.Send(path, Context(invoice).Config["pEnvio"]))
+        {
+            // As VB6, the old answer is cleared so the list looks for the new one.
+            _events.Update(invoice.AccessKey, new Dictionary<string, string> { ["StatusNFe"] = "" });
+            Reload();
+        }
     }
 }

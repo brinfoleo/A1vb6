@@ -2,6 +2,7 @@ using System.Drawing.Printing;
 using System.Globalization;
 using A1.Core.Common;
 using A1.Core.Invoicing;
+using A1.Desktop.Common;
 
 namespace A1.Desktop.Finance;
 
@@ -15,8 +16,7 @@ internal static class DuplicatePrinter
         IReadOnlyDictionary<string, string> payer)
     {
         using var document = Document(title, company, payer);
-        using var preview = new PrintPreviewDialog { Document = document, Width = 900, Height = 800 };
-        preview.ShowDialog(owner);
+        Common.Preview.Show(owner, document);
     }
 
     public static PrintDocument Document(

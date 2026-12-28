@@ -31,18 +31,23 @@ internal static class Prompts
         return dialog.ShowDialog(owner) == DialogResult.OK ? input.Text : null;
     }
 
-    /// <summary>Saves lines as Windows-1252 text with a final line break, as VB6 does. True when written.</summary>
-    public static bool SaveText(IWin32Window owner, string fileName, IEnumerable<string> lines)
+    /// <summary>Saves lines as Windows-1252 text with a final line break, as VB6 does. The path written, or null.</summary>
+    public static string? SaveText(IWin32Window owner, string fileName, IEnumerable<string> lines)
     {
         using var dialog = new SaveFileDialog { FileName = fileName, Filter = "Arquivo texto (*.txt)|*.txt|Todos|*.*" };
         if (dialog.ShowDialog(owner) != DialogResult.OK)
         {
-            return false;
+            return null;
         }
 
+        WriteText(dialog.FileName, lines);
+        return dialog.FileName;
+    }
+
+    /// <summary>The same format, to a path already known.</summary>
+    public static void WriteText(string path, IEnumerable<string> lines)
+    {
         System.Text.Encoding.RegisterProvider(System.Text.CodePagesEncodingProvider.Instance);
-        File.WriteAllText(
-            dialog.FileName, string.Join("\r\n", lines) + "\r\n", System.Text.Encoding.GetEncoding(1252));
-        return true;
+        File.WriteAllText(path, string.Join("\r\n", lines) + "\r\n", System.Text.Encoding.GetEncoding(1252));
     }
 }

@@ -2,6 +2,7 @@ using System.Drawing.Printing;
 using System.Globalization;
 using A1.Core.Common;
 using A1.Core.Registers;
+using A1.Desktop.Common;
 
 namespace A1.Desktop.Invoicing;
 
@@ -15,8 +16,7 @@ internal static class CorrectionLetterPrinter
         using var document = new PrintDocument { DocumentName = "Carta de Correção" };
         document.DefaultPageSettings.Margins = new Margins(70, 70, 60, 60);
         document.PrintPage += (_, e) => Draw(e.Graphics!, e.MarginBounds, letter, companyName, companyDocument, town, DateTime.Today);
-        using var preview = new PrintPreviewDialog { Document = document, WindowState = FormWindowState.Maximized };
-        preview.ShowDialog(owner);
+        Common.Preview.Show(owner, document);
     }
 
     internal static void Draw(

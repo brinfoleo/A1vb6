@@ -92,7 +92,9 @@ request.
 - Issue the first NF-e of each kind in homologation and compare the text file with VB6. Compared so far: ICMS
   codes 00 and 60, companies and individuals, instalments. Not compared: other codes, interstate sales to
   final consumers, referenced invoices, a different delivery address, a vehicle plate.
-- "Gerar TXT" writes only where you choose. Putting the file in the UniNFe folder sends it to SEFAZ.
+- The UniNFe text files are written to the storage folder of the settings ("Armazenamento de Arquivos").
+  An invoice whose type is sent to SEFAZ is then copied to the UniNFe send folder, which **transmits it**,
+  both on issue and on "Solicitar Autorização". The other files have to be copied there by hand.
 - Signing in creates this month's recurring titles, as VB6 does.
 - "Registrar BB" talks to the Banco do Brasil API directly, with the `BB_` keys of `A1.cfg`; it says whether it
   is pointing at homologation or production before sending. It has been tested only against a fake bank: try
@@ -208,13 +210,13 @@ Finance, stock and payroll:
 - Deleting a user group is refused while it has users.
 - The company and the user signed in cannot be deleted, and a new user needs the default password ticked.
 - Recurring titles have a "Gerar mês atual" button, and ask for at least one month.
-- In the NF-e manager, "Solicitar Autorização" saves the UniNFe text file where you choose instead of moving
-  it to the send folder. "Consultar Situação" does the same with its query file.
+- The files of "Consultar Situação", cancellation, correction letter and voided numbers are written to the
+  storage folder but not copied to the send folder, as VB6 does. The program asks where to save only when the
+  storage folder cannot be used.
 - "DANFe" calls UniDANFE, as VB6 does, when the authorised XML and the program are found; otherwise it offers
   a preview drawn from the stored invoice (marked when cancelled or without fiscal value).
 - The duplicata, the cancellation protocol and the correction letter are new, simpler layouts.
-- The correction letter and cancellation screens save the UniNFe file where you choose, and ask for
-  confirmation before cancelling.
+- The correction letter and cancellation screens ask for confirmation before cancelling.
 - An invoice type needs a model and a series.
 - The income statement, the pre-sale report and manual account entries have no access right of their own in
   VB6; they use those of the finance manager, the pre-sale and the account statement.

@@ -19,7 +19,7 @@ internal sealed partial class ProductForm : TableForm
         "Unidade", "QtdMinima", "QtdMedia", "Saldo", "InformacoesComplementares", "NCM", "MVA", "IPIAliquota",
         "IPICodEnquadramento", "IPICST", "ICMSOrigem", "ICMSCST", "Custo", "VlIPI", "Outros", "MarkUP", "Preco",
         "CalcAutomCusto", "CalcAutomIPI", "CalcAutomOutros", "CalcAutomMarkup", "CalcAutomPreco", "IncluirBalanco",
-    ]);
+    ], DefaultWarehouseOnly: true);
 
     private readonly IProductRepository _products;
     private readonly StockSettings _settings;
@@ -88,7 +88,9 @@ internal sealed partial class ProductForm : TableForm
     private void SetUpLists(Services services)
     {
         Items(cboStatus, "Ativo", "Inativo");
-        cboDeposito.DropDown += (_, _) => cboDeposito.Reload(Coded("estoquedeposito"));
+        // A product is registered in the default warehouse, as in VB6, or it could not be found again.
+        cboDeposito.DropDown += (_, _) => cboDeposito.Reload(Coded("estoquedeposito")
+            .Where(c => _settings.DefaultWarehouse == 0 || Identifier(c) == _settings.DefaultWarehouse.ToString()));
         cboGrupo.DropDown += (_, _) => cboGrupo.Reload(Coded("estoquegrupos"));
         cboSubGrupo.DropDown += (_, _) => cboSubGrupo.Reload(Coded("estoquesubgrupo"));
         cboFabricante.DropDown += (_, _) => cboFabricante.Reload(Coded("estoquefabricante"));
@@ -383,7 +385,8 @@ internal sealed partial class ProductForm : TableForm
 
     protected override SearchResult Search(string? column, string text, SearchMode mode) => Services
         .Table(new TableDefinition("estoqueproduto",
-            ["Descricao", "Referencia", "CodigoBarras", "NCM", "Status", "Saldo", "Unidade"]))
+            ["Descricao", "Referencia", "CodigoBarras", "NCM", "Status", "Saldo", "Unidade"],
+            DefaultWarehouseOnly: true))
         .Search(column, text, mode);
 
     // ---- prices ----

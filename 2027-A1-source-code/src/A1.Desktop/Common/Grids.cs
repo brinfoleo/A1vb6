@@ -159,7 +159,6 @@ internal static class Grids
             }
         };
 
-        using var preview = new PrintPreviewDialog { Document = document, Width = 1000, Height = 700 };
-        preview.ShowDialog(owner);
+        Preview.Show(owner, document, 1000, 700);
     }
 }

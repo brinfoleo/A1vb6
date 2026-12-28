@@ -200,6 +200,8 @@ internal sealed partial class PreSaleItemForm : Form
 
         if (txtDescricao.Text.Trim() != "" && !Messages.Confirm("Dados do produto já preenchido deseja substituir?"))
         {
+            // The typed data is kept, but the line is now of the new product, as in VB6.
+            UseProduct(product.Id);
             return;
         }
 
@@ -224,6 +226,13 @@ internal sealed partial class PreSaleItemForm : Form
         });
         _loading = false;
         Calculate();
+    }
+
+    private void UseProduct(int id)
+    {
+        _productId = id;
+        txtItemID.Text = id == 0 ? "" : id.ToString();
+        ShowLastSale();
     }
 
     private void Show(PreSaleItem item)
@@ -319,6 +328,20 @@ internal sealed partial class PreSaleItemForm : Form
 
     private void Accept()
     {
+        // A code typed and not confirmed with Enter also changes the product of the line.
+        var typed = int.TryParse(txtItemID.Text, out var id) ? id : 0;
+        if (typed != _productId)
+        {
+            if (typed != 0 && _preSales.Product(typed) is null)
+            {
+                Messages.Info("Produto não encontrado.");
+                txtItemID.Focus();
+                return;
+            }
+
+            UseProduct(typed);
+        }
+
         var item = Read();
         if (item.Description == "")
         {

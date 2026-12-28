@@ -5,6 +5,7 @@ using System.Reflection;
 using A1.Core.Common;
 using A1.Core.Customers;
 using A1.Core.Sales;
+using A1.Desktop.Common;
 
 namespace A1.Desktop.Sales;
 
@@ -27,11 +28,7 @@ internal sealed class PreSalePrinter(Services services, PreSale preSale, bool wi
     public void Preview(IWin32Window owner)
     {
         using var document = Document();
-        using var preview = new PrintPreviewDialog
-        {
-            Document = document, Width = 900, Height = 800, StartPosition = FormStartPosition.CenterScreen,
-        };
-        preview.ShowDialog(owner);
+        Common.Preview.Show(owner, document);
     }
 
     public PrintDocument Document()

@@ -459,12 +459,38 @@ internal sealed partial class NfeIssueForm : Form
         Forget();
         if (_services.Invoices.Load(draft.AccessKey) is { } document)
         {
-            Messages.Info($"NF-e {draft.Number} gravada. Escolha onde salvar o arquivo TXT.");
-            NfeExport.Save(this, document);
+            Messages.Info($"NF-e {draft.Number} gravada.");
+            Deliver(document, source);
         }
 
         Reset();
         txtTpNF.Focus();
+    }
+
+    // As VB6 EnviarNFe: the text file, then the send folder when the invoice type asks for it.
+    private void Deliver(NfeDocument document, IssueSource source)
+    {
+        var send = NfeExport.Ticked(source.InvoiceType["EnvioRF"]);
+        var path = NfeExport.SaveFile(
+            this, _services, NfeText.FileName(document.Header), NfeText.Lines(document), toSend: send);
+        if (!send || path is null)
+        {
+            return;
+        }
+
+        if (NfeExport.Ticked(source.Config["PreviewDanfe"]))
+        {
+            new DanfePrinter(document, source.Company["fLogotipo"]).Preview(this);
+            if (!Messages.Confirm(
+                "Depois de solicitada a autorização à SEFAZ, a Nota Fiscal não poderá ser modificada.\n\n" +
+                "Deseja realmente enviar esta solicitação?"))
+            {
+                Messages.Info($"A NF-e não foi enviada. O arquivo está em:\n{path}");
+                return;
+            }
+        }
+
+        NfeExport.Send(path, source.Config["pEnvio"]);
     }
 
     private void ViewPreSale()

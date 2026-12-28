@@ -15,9 +15,11 @@ public sealed class Row : Dictionary<string, string>
 
 /// <summary>
 /// A table edited by a register screen. <paramref name="SharedRead"/> marks the tables the VB6
-/// application reads without filtering by company.
+/// application reads without filtering by company, and <paramref name="DefaultWarehouseOnly"/> limits what is
+/// looked up to the default warehouse.
 /// </summary>
-public sealed record TableDefinition(string Name, IReadOnlyList<string> Columns, bool SharedRead = false, bool HasUserColumn = true);
+public sealed record TableDefinition(string Name, IReadOnlyList<string> Columns, bool SharedRead = false, bool HasUserColumn = true,
+    bool DefaultWarehouseOnly = false);
 
 /// <summary>A line table that belongs to a register, such as the instalments of a payment term.</summary>
 public sealed record ChildTableDefinition(string Name, string ParentColumn, IReadOnlyList<string> Columns);

@@ -21,6 +21,15 @@ public abstract class RecordRepository<T>(Database database, Session session) : 
 
     protected virtual bool HasUserColumn => true;
 
+    /// <summary>True for products, which are only looked up in the default warehouse.</summary>
+    protected virtual bool DefaultWarehouseOnly => false;
+
+    private string WarehouseFilter => DefaultWarehouseOnly ? DefaultWarehouse.Condition : "";
+
+    private (string Name, object? Value)[] ReadParameters() => DefaultWarehouseOnly
+        ? [("@company", Session.CompanyId), DefaultWarehouse.Parameter(Database, Session)]
+        : [("@company", Session.CompanyId)];
+
     private string ReadFilter => SharedRead ? "(@company IS NOT NULL)" : "Id_Empresa = @company";
     protected abstract string TaxIdColumn { get; }
     protected abstract string[] SearchColumns { get; }
@@ -29,9 +38,9 @@ public abstract class RecordRepository<T>(Database database, Session session) : 
     protected abstract int IdOf(T record);
 
     public T? FindById(int id) => Database.Query(
-        $"SELECT * FROM {Table} WHERE {ReadFilter} AND Id = @id",
+        $"SELECT * FROM {Table} WHERE {ReadFilter} AND Id = @id{WarehouseFilter}",
         Read,
-        ("@company", Session.CompanyId), ("@id", id)).SingleOrDefault();
+        [.. ReadParameters(), ("@id", id)]).SingleOrDefault();
 
     public int? FindIdByTaxId(string taxId)
     {
@@ -67,8 +76,8 @@ public abstract class RecordRepository<T>(Database database, Session session) : 
 
     public SearchResult Search(string? column, string text, SearchMode mode)
     {
-        var sql = $"SELECT {string.Join(", ", SearchColumns)} FROM {Table} WHERE {ReadFilter}";
-        List<(string, object?)> parameters = [("@company", Session.CompanyId)];
+        var sql = $"SELECT {string.Join(", ", SearchColumns)} FROM {Table} WHERE {ReadFilter}{WarehouseFilter}";
+        List<(string, object?)> parameters = [.. ReadParameters()];
 
         if (!string.IsNullOrWhiteSpace(text))
         {

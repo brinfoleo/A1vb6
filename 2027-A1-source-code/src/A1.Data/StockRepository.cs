@@ -42,19 +42,21 @@ public sealed class StockRepository(Database database, Session session) : IStock
             parameters.Add(("@subgroup", filter.SubgroupId));
         }
 
+        parameters.Add(DefaultWarehouse.Parameter(database, session));
         var limit = filter.Limit > 0 ? $" LIMIT {filter.Limit}" : "";
         return database.Query(
-            $"SELECT * FROM estoqueproduto WHERE {string.Join(" AND ", conditions)} ORDER BY {column}{limit}",
+            $"SELECT * FROM estoqueproduto WHERE {string.Join(" AND ", conditions)}{DefaultWarehouse.Condition} ORDER BY {column}{limit}",
             r => Product(NfeRepository.ReadRow(r)), [.. parameters]);
     }
 
     public StockProduct? Find(int id) => database.Query(
-        "SELECT * FROM estoqueproduto WHERE Id_Empresa = @company AND Id = @id",
-        r => Product(NfeRepository.ReadRow(r)), Company, ("@id", id)).FirstOrDefault();
+        "SELECT * FROM estoqueproduto WHERE Id_Empresa = @company AND Id = @id" + DefaultWarehouse.Condition,
+        r => Product(NfeRepository.ReadRow(r)), Company, ("@id", id),
+        DefaultWarehouse.Parameter(database, session)).FirstOrDefault();
 
     public IReadOnlyList<KardexLine> Kardex(int productId, DateOnly from, DateOnly to) => database.Query(
         "SELECT * FROM estoquekardex WHERE Id_Empresa = @company AND IdProduto = @id " +
-        "AND Data BETWEEN @from AND @to ORDER BY Id LIMIT 5000",
+        "AND Data BETWEEN @from AND @to" + DefaultWarehouse.Condition + " ORDER BY Id LIMIT 5000",
         r =>
         {
             var row = NfeRepository.ReadRow(r);
@@ -64,7 +66,8 @@ public sealed class StockRepository(Database database, Session session) : IStock
                 date, row["Documento"], row["Movimento"], row["Quantidade"], row["Saldo"], row["ValorUnitario"],
                 row["ValorTotal"], row["Nome"], row["Obs"]);
         },
-        Company, ("@id", productId), ("@from", Iso(from)), ("@to", Iso(to)));
+        Company, ("@id", productId), ("@from", Iso(from)), ("@to", Iso(to)),
+        DefaultWarehouse.Parameter(database, session));
 
     public IReadOnlyList<LookupItem> MovementTypes() => Items(
         "SELECT Id, CONCAT(IFNULL(Descricao,''), ' [', IFNULL(Acao,''), ']') FROM estoquemovimento " +

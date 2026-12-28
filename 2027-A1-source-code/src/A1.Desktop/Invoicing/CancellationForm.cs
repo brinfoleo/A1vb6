@@ -110,8 +110,8 @@ internal sealed class CancellationForm : CrudForm
         var file = NfeEvents.Cancellation(context, _reason.Text);
         _services.InvoiceEvents.Cancel(context, _reason.Text);
         SetEditing(false);
-        Messages.Info("Cancelamento registrado. Salve o arquivo na pasta de envio do UniNFe para enviá-lo à SEFAZ.");
-        Prompts.SaveText(this, file.Name, file.Lines);
+        Messages.Info("Cancelamento registrado.");
+        NfeExport.SaveFile(this, _services, file.Name, file.Lines);
     });
 
     protected override void OnPrint() => Guard(() =>

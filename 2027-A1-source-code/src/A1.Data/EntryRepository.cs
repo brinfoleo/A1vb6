@@ -42,8 +42,9 @@ public sealed class EntryRepository(Database database, Session session) : IEntry
         $"JOIN {Invoices} n ON n.IdNFe = i.IdNFe " +
         "JOIN estoqueproduto p ON p.Id = i.det_IdProduto " +
         "WHERE n.Id_Empresa = @company AND n.emit_CNPJ = @doc AND i.det_cProd = @code AND p.Status = 'ATIVO' " +
-        "ORDER BY i.Id DESC LIMIT 1",
-        NfeRepository.ReadRow, Company, ("@doc", supplierTaxId), ("@code", supplierCode))
+        "AND (@warehouse = 0 OR p.Deposito = @warehouse) ORDER BY i.Id DESC LIMIT 1",
+        NfeRepository.ReadRow, Company, ("@doc", supplierTaxId), ("@code", supplierCode),
+        DefaultWarehouse.Parameter(database, session))
         .FirstOrDefault()?["det_IdProduto"]);
 
     public string CompanyTaxId() => database.Query(
@@ -107,8 +108,16 @@ public sealed class EntryRepository(Database database, Session session) : IEntry
             var config = Config();
             var warehouse = config?["EstoqueDepositoPadrao"] ?? "";
             var updateCost = config?["EstoqueAtualizarCusto"] == "1";
+            var allowed = DefaultWarehouse.Parameter(database, session);
             foreach (var item in invoice.Items)
             {
+                if (item.ProductId != 0 && transaction.Query(
+                    "SELECT Id FROM estoqueproduto WHERE Id_Empresa = @company AND Id = @id" + DefaultWarehouse.Condition,
+                    NfeRepository.ReadRow, Company, ("@id", item.ProductId), allowed).Count == 0)
+                {
+                    throw new IssueException($"Produto {item.ProductId} não encontrado no depósito padrão.");
+                }
+
                 var values = item.Columns.Select(c => (c.Key, Stored(c.Value))).ToList();
                 values.AddRange([("IdReg", id), ("IdNFe", key), ("det_IdProduto", item.ProductId)]);
                 if (options.Stock)

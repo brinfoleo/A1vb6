@@ -43,8 +43,7 @@ internal sealed class TimesheetForm : Form
             }
 
             using var document = Document(employees, (int)year.Value, month.SelectedIndex + 1);
-            using var preview = new PrintPreviewDialog { Document = document, Width = 900, Height = 800 };
-            preview.ShowDialog(this);
+            Common.Preview.Show(this, document);
         }
 
         Controls.AddRange(

@@ -2,6 +2,7 @@ using System.Drawing.Drawing2D;
 using System.Drawing.Printing;
 using System.Globalization;
 using A1.Core.Invoicing;
+using A1.Desktop.Common;
 
 namespace A1.Desktop.Invoicing;
 
@@ -30,8 +31,7 @@ internal sealed class DanfePrinter(NfeDocument document, string logoPath = "")
     public void Preview(IWin32Window owner)
     {
         using var print = Document();
-        using var preview = new PrintPreviewDialog { Document = print, Width = 900, Height = 800 };
-        preview.ShowDialog(owner);
+        Common.Preview.Show(owner, print);
     }
 
     public PrintDocument Document()

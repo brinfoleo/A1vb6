@@ -2,14 +2,93 @@ using A1.Core.Invoicing;
 
 namespace A1.Desktop.Invoicing;
 
-/// <summary>Writes the UniNFe text file where the user chooses, as VB6 does: Windows-1252, final line break.</summary>
+/// <summary>
+/// Writes the UniNFe text files in the storage folder of the settings, as VB6 does: Windows-1252, final line
+/// break. An invoice is then copied to the UniNFe send folder, which transmits it to SEFAZ.
+/// </summary>
 internal static class NfeExport
 {
-    public static void Save(IWin32Window owner, NfeDocument document)
+    /// <summary>A check box of the VB6 settings or invoice type, as stored.</summary>
+    public static bool Ticked(string value) => value.Trim() is not ("" or "0" or "False");
+
+    /// <summary>
+    /// The path written, or null when the user gave up. Asks where to save only when the storage folder cannot be
+    /// used. <paramref name="toSend"/> leaves out the advice to copy the file by hand.
+    /// </summary>
+    public static string? SaveFile(
+        IWin32Window owner, Services services, string fileName, IEnumerable<string> lines, bool toSend = false)
     {
-        if (Common.Prompts.SaveText(owner, NfeText.FileName(document.Header), NfeText.Lines(document)))
+        var advice = toSend ? "" : "\n\nPara enviá-lo à SEFAZ, copie-o para a pasta de envio do UniNFe.";
+        var folder = services.Products.Settings().FileFolder.Trim();
+        var problem = "A pasta de armazenamento de arquivos não está informada nas Configurações.";
+        if (folder != "")
         {
-            Messages.Info("Arquivo gerado.");
+            var path = Path.Combine(folder, fileName);
+            try
+            {
+                if (Path.IsPathFullyQualified(folder) && Directory.Exists(folder))
+                {
+                    Common.Prompts.WriteText(path, lines);
+                    if (!toSend)
+                    {
+                        Messages.Info($"Arquivo gravado em:\n{path}{advice}");
+                    }
+
+                    return path;
+                }
+
+                problem = $"A pasta de armazenamento de arquivos não foi encontrada:\n{folder}";
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                problem = $"Não foi possível gravar o arquivo:\n{e.Message}";
+            }
         }
+
+        Messages.Info(problem + "\n\nEscolha onde salvar o arquivo.");
+        if (Common.Prompts.SaveText(owner, fileName, lines) is not { } chosen)
+        {
+            return null;
+        }
+
+        if (!toSend)
+        {
+            Messages.Info("Arquivo gerado." + advice);
+        }
+
+        return chosen;
+    }
+
+    /// <summary>Copies the file to the UniNFe send folder, as VB6 MoverPastaEnvio_UniNFe. True when done.</summary>
+    public static bool Send(string path, string sendFolder)
+    {
+        var folder = sendFolder.Trim();
+        var problem = "A pasta de envio do UniNFe não está informada nas Configurações.";
+        if (folder != "")
+        {
+            try
+            {
+                if (Path.IsPathFullyQualified(folder) && Directory.Exists(folder))
+                {
+                    var target = Path.Combine(folder, Path.GetFileName(path));
+                    if (!Path.GetFullPath(target).Equals(Path.GetFullPath(path), StringComparison.OrdinalIgnoreCase))
+                    {
+                        File.Copy(path, target, overwrite: true);
+                    }
+
+                    Messages.Info($"NF-e enviada para a pasta do UniNFe:\n{target}");
+                    return true;
+                }
+
+                problem = $"A pasta de envio do UniNFe não foi encontrada:\n{folder}";
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                problem = e.Message;
+            }
+        }
+
+        Messages.Error($"A NF-e NÃO foi enviada.\n\n{problem}\n\nO arquivo está em:\n{path}");
+        return false;
     }
 }

@@ -1,6 +1,7 @@
 using System.Drawing.Printing;
 using System.Globalization;
 using A1.Core.Finance;
+using A1.Desktop.Common;
 
 namespace A1.Desktop.Finance;
 
@@ -12,8 +13,7 @@ internal static class BoletoPrinter
     public static void Preview(IWin32Window owner, BoletoData data, BoletoCodes codes)
     {
         using var document = Document(data, codes);
-        using var preview = new PrintPreviewDialog { Document = document, Width = 900, Height = 800 };
-        preview.ShowDialog(owner);
+        Common.Preview.Show(owner, document);
     }
 
     public static PrintDocument Document(BoletoData data, BoletoCodes codes)

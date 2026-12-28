@@ -1,5 +1,6 @@
 using System.Globalization;
 using A1.Core.Common;
+using A1.Core.Stock;
 using A1.Core.Invoicing;
 using A1.Core.Sales;
 
@@ -180,6 +181,5 @@ public sealed partial class NfeIssueRepository
             [.. all.Select((v, i) => ("@p" + i, v.Value))]);
     }
 
-    private static decimal Parse(string value) => decimal.TryParse(
-        value.Replace(",", ""), NumberStyles.Float, CultureInfo.InvariantCulture, out var number) ? number : 0;
+    private static decimal Parse(string value) => ProductRules.Number(value);
 }

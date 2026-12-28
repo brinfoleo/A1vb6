@@ -83,7 +83,7 @@ internal sealed partial class PaymentTermsForm : TableForm
         }
 
         var total = Enumerable.Range(0, msfgCondicoes.Rows.Count).Sum(i =>
-            decimal.TryParse(Cell(i, 2), NumberStyles.Number, CultureInfo.InvariantCulture, out var share) ? share : 0);
+            MoneyText.TryParse(Cell(i, 2), out var share) ? share : 0);
 
         // Three equal shares add up to 99.999.
         return Math.Abs(total - 100) > 0.01m

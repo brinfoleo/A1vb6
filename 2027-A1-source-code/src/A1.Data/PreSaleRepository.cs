@@ -300,6 +300,7 @@ public sealed class PreSaleRepository(Database database, Session session) : IPre
         protected override string Table => Header;
         protected override string TaxIdColumn => "CNPJ";
         protected override string[] SearchColumns => ["Id", "Cliente", "Emissao", "CNPJ", "VlTotalPV", "RefCliente"];
+        protected override int SearchLimit => 500;
         protected override int IdOf(PreSale record) => record.Id;
 
         protected override (string Column, object? Value)[] Write(PreSale record, Func<string, string> format) =>

@@ -501,10 +501,7 @@ internal sealed partial class NfeListForm : Form
             throw new IssueException("Erro ao localizar a referência da NFe no Financeiro.");
         }
 
-        foreach (var id in titles)
-        {
-            Finance.TitleDocuments.Print(this, _services, id, DateOnly.FromDateTime(DateTime.Today));
-        }
+        Finance.TitleDocuments.PrintInvoice(this, _services, titles, DateOnly.FromDateTime(DateTime.Today));
     }
 
     private void SendXml(NfeSummary invoice, bool cancellation)

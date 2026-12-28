@@ -33,6 +33,9 @@ public abstract class RecordRepository<T>(Database database, Session session) : 
     private string ReadFilter => SharedRead ? "(@company IS NOT NULL)" : "Id_Empresa = @company";
     protected abstract string TaxIdColumn { get; }
     protected abstract string[] SearchColumns { get; }
+
+    /// <summary>The most rows a search returns, newest first; zero returns every row.</summary>
+    protected virtual int SearchLimit => 0;
     protected abstract T Read(MySqlDataReader row);
     protected abstract (string Column, object? Value)[] Write(T record, Func<string, string> format);
     protected abstract int IdOf(T record);
@@ -93,6 +96,12 @@ public abstract class RecordRepository<T>(Database database, Session session) : 
                 sql += $" AND {name} LIKE @word{i}";
                 parameters.Add(($"@word{i}", mode == SearchMode.AnyPart ? $"%{escaped}%" : $"{escaped}%"));
             }
+        }
+
+        // A large table lists only its newest rows that match.
+        if (SearchLimit > 0)
+        {
+            sql += $" ORDER BY Id DESC LIMIT {SearchLimit}";
         }
 
         var rows = Database.Query<IReadOnlyList<string>>(

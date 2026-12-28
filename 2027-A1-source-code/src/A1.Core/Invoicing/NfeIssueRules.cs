@@ -1,5 +1,6 @@
 using System.Globalization;
 using A1.Core.Sales;
+using A1.Core.Stock;
 
 namespace A1.Core.Invoicing;
 
@@ -371,7 +372,8 @@ public static class NfeIssueRules
             var typed = questions.Ask(
                 $"A UNIDADE vendida ({line.Unit.ToUpperInvariant()}) diverge da unidade de armazenamento.\n\n" +
                 $"Informe a quantidade TOTAL em {line.StockUnit} do item {index + 1} - {line.Description}",
-                line.Quantity) ?? throw new IssueException("Emissão cancelada.");
+                N(line.Quantity).ToString("0.####", CultureInfo.GetCultureInfo("pt-BR")))
+                ?? throw new IssueException("Emissão cancelada.");
             var quantity = typed.Trim() == "" ? N(line.Quantity) : N(typed);
             if (quantity == 0)
             {
@@ -963,9 +965,7 @@ public static class NfeIssueRules
         lines.Sum(l => Round(N(column(l)), 2));
 
     /// <summary>A stored number: like VB6, commas are dropped and anything unreadable is zero.</summary>
-    private static decimal N(string value) => decimal.TryParse(
-        value.Replace(",", "").Replace("%", "").Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var number)
-        ? number : 0;
+    private static decimal N(string value) => ProductRules.Number(value);
 
     private static decimal Round(decimal value, int decimals) => PreSaleRules.Round(value, decimals);
 

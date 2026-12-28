@@ -278,6 +278,5 @@ public sealed class EntryRepository(Database database, Session session) : IEntry
 
     private static int Integer(string? value) => int.TryParse(value, out var number) ? number : 0;
 
-    private static decimal Number(string value) => decimal.TryParse(
-        value.Replace(",", ""), NumberStyles.Float, CultureInfo.InvariantCulture, out var number) ? number : 0;
+    private static decimal Number(string value) => ProductRules.Number(value);
 }

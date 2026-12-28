@@ -1,5 +1,6 @@
 using System.Globalization;
 using A1.Core.Common;
+using A1.Core.Stock;
 using A1.Core.Invoicing;
 using A1.Core.Reports;
 
@@ -96,8 +97,7 @@ public sealed class ReportRepository(Database database, Session session) : IRepo
     private static string Day(string value) => DateOnly.TryParse(value, CultureInfo.InvariantCulture, out var day)
         ? day.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture) : "";
 
-    private static decimal Number(string value) => decimal.TryParse(
-        value.Replace(",", ""), NumberStyles.Float, CultureInfo.InvariantCulture, out var number) ? number : 0;
+    private static decimal Number(string value) => ProductRules.Number(value);
 
     private static string Money(string value) => Number(value).ToString("#,##0.00", Brazil);
 

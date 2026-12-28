@@ -13,13 +13,11 @@ internal static class TitleDocuments
     public static void Print(IWin32Window owner, Services services, int titleId, DateOnly on)
     {
         var title = services.Titles.Find(titleId) ?? throw new IssueException("Título não encontrado.");
-        var type = int.TryParse(title["TpDocumento"], out var id)
-            ? services.Rows.Get("financeirotipodocumento", id)?.GetValueOrDefault("Impressao") ?? ""
-            : "";
-        switch (type.Length >= 2 ? type[..2] : "")
+        switch (Kind(services, title))
         {
             case "01":
-                Boleto(owner, services.Boletos, titleId, title["DataQuitacao"] == "", on);
+                var (data, codes) = Slip(services.Boletos, titleId, title["DataQuitacao"] == "", on);
+                BoletoPrinter.Preview(owner, data, codes);
                 break;
             case "02":
                 Duplicate(owner, services, title);
@@ -29,6 +27,42 @@ internal static class TitleDocuments
             default:
                 throw new IssueException("Erro ao localizar documento de impressão.");
         }
+    }
+
+    /// <summary>
+    /// Prints the documents of all the titles of an invoice. Bank slips go straight to the printer, chosen once,
+    /// one after another.
+    /// </summary>
+    public static void PrintInvoice(IWin32Window owner, Services services, IReadOnlyList<int> titleIds, DateOnly on)
+    {
+        var slips = new List<(BoletoData Data, BoletoCodes Codes)>();
+        foreach (var titleId in titleIds)
+        {
+            var title = services.Titles.Find(titleId) ?? throw new IssueException("Título não encontrado.");
+            if (Kind(services, title) == "01")
+            {
+                slips.Add(Slip(services.Boletos, titleId, title["DataQuitacao"] == "", on));
+            }
+            else
+            {
+                Print(owner, services, titleId, on);
+            }
+        }
+
+        if (slips.Count > 0)
+        {
+            using var document = BoletoPrinter.Document(slips);
+            Common.Preview.Print(owner, document);
+        }
+    }
+
+    // The first two characters of the document type say what is printed.
+    private static string Kind(Services services, NfeRow title)
+    {
+        var type = int.TryParse(title["TpDocumento"], out var id)
+            ? services.Rows.Get("financeirotipodocumento", id)?.GetValueOrDefault("Impressao") ?? ""
+            : "";
+        return type.Length >= 2 ? type[..2] : "";
     }
 
     private static void Duplicate(IWin32Window owner, Services services, NfeRow title)
@@ -48,7 +82,8 @@ internal static class TitleDocuments
     }
 
     // As VB6, printing a slip records its codes on the title.
-    private static void Boleto(IWin32Window owner, IBoletoRepository boletos, int titleId, bool open, DateOnly on)
+    private static (BoletoData Data, BoletoCodes Codes) Slip(
+        IBoletoRepository boletos, int titleId, bool open, DateOnly on)
     {
         var data = boletos.Load(titleId);
         if (open && data.Due < on && Messages.Confirm("Deseja imprimir o boleto com os valores atualizados?"))
@@ -63,12 +98,11 @@ internal static class TitleDocuments
                 Charged = data.Value + charges + data.Addition - data.Rebate - data.Deduction,
                 Note3 = string.Create(Brazil, $"Vencimento / Valor original: {data.Due:dd/MM/yyyy} / {data.Value:#,##0.00}"),
             };
-            BoletoPrinter.Preview(owner, updated, BoletoRules.Codes(updated));
-            return;
+            return (updated, BoletoRules.Codes(updated));
         }
 
         var codes = BoletoRules.Codes(data);
         boletos.SaveCodes(data.TitleId, codes);
-        BoletoPrinter.Preview(owner, data, codes);
+        return (data, codes);
     }
 }

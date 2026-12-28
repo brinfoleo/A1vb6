@@ -1,5 +1,6 @@
 using System.Globalization;
 using A1.Core.Common;
+using A1.Core.Stock;
 using A1.Core.Customers;
 using A1.Core.Finance;
 using A1.Core.Invoicing;
@@ -264,8 +265,7 @@ internal sealed partial class TitleForm : RecordForm
 
     private static string Money(decimal value) => value.ToString("#,##0.00", Brazil);
 
-    private static decimal Stored(string value) =>
-        decimal.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var number) ? number : 0;
+    private static decimal Stored(string value) => ProductRules.Number(value);
 
     private static decimal Number(TextBox box)
     {
@@ -275,7 +275,7 @@ internal sealed partial class TitleForm : RecordForm
             return 0;
         }
 
-        return decimal.TryParse(text, NumberStyles.Number, Brazil, out var value)
+        return MoneyText.TryParse(text, out var value)
             ? value
             : throw new IssueException($"Valor inválido: {box.Text}");
     }

@@ -1,5 +1,6 @@
 using System.Globalization;
 using A1.Core.Common;
+using A1.Core.Stock;
 using A1.Core.Finance;
 using A1.Core.Invoicing;
 using A1.Desktop.Common;
@@ -189,8 +190,7 @@ internal sealed partial class TitleListForm : Form
         }
     }
 
-    private static decimal Number(string value) =>
-        decimal.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var number) ? number : 0;
+    private static decimal Number(string value) => ProductRules.Number(value);
 
     private static DateOnly? Day(string value) =>
         DateOnly.TryParse(value, CultureInfo.InvariantCulture, out var day) ? day : null;

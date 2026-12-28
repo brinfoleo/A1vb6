@@ -1,4 +1,5 @@
 using System.Globalization;
+using A1.Core.Common;
 using A1.Core.Finance;
 using A1.Desktop.Common;
 
@@ -94,8 +95,7 @@ internal sealed partial class TitleFilterForm : Form
     }
 
     private static decimal? Value(TextBox box) =>
-        decimal.TryParse(box.Text, NumberStyles.Number, CultureInfo.GetCultureInfo("pt-BR"), out var value)
-            ? value : null;
+        box.Text.Trim() != "" && MoneyText.TryParse(box.Text, out var value) ? value : null;
 
     private static List<T> Ticked<T>(CheckedListBox list, List<T> values) =>
         [.. list.CheckedIndices.Cast<int>().Select(i => values[i])];

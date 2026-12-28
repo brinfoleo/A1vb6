@@ -1,5 +1,6 @@
 using System.Globalization;
 using A1.Core.Common;
+using A1.Core.Stock;
 using A1.Core.Finance;
 using A1.Core.Invoicing;
 
@@ -58,9 +59,8 @@ public sealed class BoletoRepository(Database database, Session session) : IBole
 
     private static int Integer(string value) => int.TryParse(value, out var number) ? number : 0;
 
-    private static decimal Money(string value) => decimal.TryParse(
-        value.Replace(",", ""), NumberStyles.Float, CultureInfo.InvariantCulture, out var number)
-        ? Math.Round(number, 2, MidpointRounding.AwayFromZero) : 0;
+    private static decimal Money(string value) =>
+        Math.Round(ProductRules.Number(value), 2, MidpointRounding.AwayFromZero);
 
     private static DateOnly? Day(string value) =>
         DateOnly.TryParse(value, CultureInfo.InvariantCulture, out var day) ? day : null;

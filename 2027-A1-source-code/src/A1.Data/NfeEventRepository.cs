@@ -1,5 +1,6 @@
 using System.Globalization;
 using A1.Core.Common;
+using A1.Core.Stock;
 using A1.Core.Invoicing;
 
 namespace A1.Data;
@@ -178,9 +179,8 @@ public sealed class NfeEventRepository(Database database, Session session) : INf
 
             var quantity = Number(movement["Quantidade"]);
             var outward = movement["Movimento"].StartsWith("SUBTRAIR", StringComparison.OrdinalIgnoreCase);
-            var decimals = movement["Quantidade"].Contains('.')
-                ? movement["Quantidade"].Length - movement["Quantidade"].IndexOf('.') - 1
-                : 0;
+            var mark = movement["Quantidade"].Trim().LastIndexOfAny(['.', ',']);
+            var decimals = mark < 0 ? 0 : movement["Quantidade"].Trim().Length - mark - 1;
             var balance = (Number(product["Saldo"]) + (outward ? quantity : -quantity))
                 .ToString("F" + decimals, CultureInfo.InvariantCulture);
             transaction.Execute(
@@ -197,8 +197,7 @@ public sealed class NfeEventRepository(Database database, Session session) : INf
         }
     }
 
-    private static decimal Number(string value) => decimal.TryParse(
-        value.Replace(",", ""), NumberStyles.Float, CultureInfo.InvariantCulture, out var number) ? number : 0;
+    private static decimal Number(string value) => ProductRules.Number(value);
 
     private List<NfeRow> Rows(string sql, params (string Name, object? Value)[] parameters) =>
         database.Query(sql, NfeRepository.ReadRow, [Company, .. parameters]);

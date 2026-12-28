@@ -1,5 +1,6 @@
 using System.Globalization;
 using A1.Core.Common;
+using A1.Core.Stock;
 using A1.Core.Customers;
 using A1.Core.Invoicing;
 using A1.Core.Payroll;
@@ -132,6 +133,5 @@ public sealed class PayrollRepository(Database database, Session session) : IPay
 
     private static int Integer(string value) => int.TryParse(value, out var number) ? number : 0;
 
-    private static decimal Number(string value) => decimal.TryParse(
-        value.Replace(",", "."), NumberStyles.Float, CultureInfo.InvariantCulture, out var number) ? number : 0;
+    private static decimal Number(string value) => ProductRules.Number(value);
 }

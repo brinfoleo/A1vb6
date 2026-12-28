@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using A1.Core.Common;
 using A1.Core.Customers;
 using A1.Core.Invoicing;
 using A1.Desktop.Common;
@@ -163,7 +164,7 @@ internal sealed class EntryForm : Form
         }
 
         static decimal Number(object? value, string what) =>
-            decimal.TryParse(Convert.ToString(value), NumberStyles.Number, Brazil, out var number) && number >= 0
+            MoneyText.TryParse(Convert.ToString(value) ?? "", out var number) && number >= 0
                 ? number
                 : throw new IssueException($"{what} inválido: {value}");
 

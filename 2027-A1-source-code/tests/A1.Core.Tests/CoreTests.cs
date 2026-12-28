@@ -28,11 +28,22 @@ public class CoreTests
     [InlineData("1234,5", 1234.5)]
     [InlineData("10.50", 10.5)]
     [InlineData("", 0)]
+    [InlineData("9,200", 9.2)]
+    [InlineData("9.200", 9.2)]
+    [InlineData("1,234.56", 1234.56)]
+    [InlineData("1.234.567", 1234567)]
+    [InlineData("-3,100", -3.1)]
     public void MoneyIsParsed(string text, double expected)
     {
         Assert.True(MoneyText.TryParse(text, out var value));
         Assert.Equal((decimal)expected, value);
     }
+
+    [Theory]
+    [InlineData("abc")]
+    [InlineData("1,2,3")]
+    [InlineData("12.34,5.6")]
+    public void OtherTextIsNotANumber(string text) => Assert.False(MoneyText.TryParse(text, out _));
 
     [Fact]
     public void MoneyIsFormattedAsStored() => Assert.Equal("-R$ 1.234,50", MoneyText.Format(-1234.5m));

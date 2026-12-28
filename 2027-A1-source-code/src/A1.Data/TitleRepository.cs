@@ -1,5 +1,6 @@
 using System.Globalization;
 using A1.Core.Common;
+using A1.Core.Stock;
 using A1.Core.Customers;
 using A1.Core.Finance;
 using A1.Core.Invoicing;
@@ -333,8 +334,7 @@ public sealed class TitleRepository(Database database, Session session) : ITitle
             $"{Convert.ToInt32(r.GetValue(0)):000} - {(r.IsDBNull(1) ? "" : Convert.ToString(r.GetValue(1)))}"),
         Company);
 
-    private static decimal Number(string value) => decimal.TryParse(
-        value.Replace(",", ""), NumberStyles.Float, CultureInfo.InvariantCulture, out var number) ? number : 0;
+    private static decimal Number(string value) => ProductRules.Number(value);
 
     private static int Integer(string value) => int.TryParse(value, out var number) ? number : 0;
 

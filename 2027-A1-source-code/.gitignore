@@ -9,3 +9,5 @@ TestResults/
 *.cfg
 # Real invoices kept for comparison: customer data.
 TXT-NFe-Sample/
+# Settings and logs of the development machine.
+local/

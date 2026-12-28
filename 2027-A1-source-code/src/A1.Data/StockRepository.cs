@@ -186,8 +186,7 @@ public sealed class StockRepository(Database database, Session session) : IStock
     private static string Quantity(decimal value) =>
         value.ToString("F" + QuantityDecimals, CultureInfo.InvariantCulture);
 
-    private static decimal Number(string value) => decimal.TryParse(
-        value.Replace(",", ""), NumberStyles.Float, CultureInfo.InvariantCulture, out var number) ? number : 0;
+    private static decimal Number(string value) => ProductRules.Number(value);
 
     private static string Iso(DateOnly date) => date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 }

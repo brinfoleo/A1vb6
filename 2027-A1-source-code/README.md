@@ -116,11 +116,12 @@ fc.exe vb6.txt net.txt
 
 Another configuration file can be given with `A1.exe --cfg=C:\path\to\A1.cfg`.
 
-To publish again after a change:
+To publish again after a change, run `publish.cmd` (or `.\publish.ps1`). It raises the last number of the
+version in `Directory.Build.props` by one (2027.0.1, 2027.0.2, …) and leaves in `publish` only the files to copy
+to the server. The sign-in screen shows the version. A plain `dotnet build` does not change it.
 
-```powershell
-dotnet publish src/A1.Desktop -c Release -o publish
-```
+To run the published program on the development machine, keep the settings outside `publish`:
+`publish\A1.exe --cfg=<full path to local\A1.cfg>`.
 
 ## Error log
 

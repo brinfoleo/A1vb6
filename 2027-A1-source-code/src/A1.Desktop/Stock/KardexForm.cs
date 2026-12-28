@@ -1,3 +1,5 @@
+using System.Globalization;
+using A1.Core.Common;
 using A1.Core.Stock;
 using A1.Desktop.Common;
 
@@ -6,6 +8,12 @@ namespace A1.Desktop.Stock;
 /// <summary>The movements of a product (VB6 formEstoqueKardex).</summary>
 internal sealed class KardexForm : Form
 {
+    private static readonly CultureInfo Brazil = CultureInfo.GetCultureInfo("pt-BR");
+
+    // Old rows hold "3,100" and newer ones "3.100": both are shown the Brazilian way.
+    private static string Display(string stored, string format) =>
+        MoneyText.TryParse(stored, out var value) ? value.ToString(format, Brazil) : stored;
+
     public KardexForm(Services services, StockProduct? initial = null)
     {
         var stock = services.Stock;
@@ -42,12 +50,13 @@ internal sealed class KardexForm : Form
 
             product = stock.Find(product.Id) ?? product;
             description.Text = $"{product.Id} - {product.Reference} {product.Description}";
-            balance.Text = $"Saldo atual: {product.Balance:0.000} {product.Unit}";
+            balance.Text = $"Saldo atual: {product.Balance.ToString("#,##0.000", Brazil)} {product.Unit}";
             foreach (var line in stock.Kardex(product.Id, DateOnly.FromDateTime(from.Value), DateOnly.FromDateTime(to.Value)))
             {
                 grid.Rows.Add(
-                    line.Date, line.Document, line.Movement, line.Quantity, line.Balance, line.UnitValue, line.Total,
-                    line.Name, line.Notes);
+                    line.Date, line.Document, line.Movement, Display(line.Quantity, "#,##0.000"),
+                    Display(line.Balance, "#,##0.000"), Display(line.UnitValue, "#,##0.00##"),
+                    Display(line.Total, "#,##0.00"), line.Name, line.Notes);
             }
         }
 

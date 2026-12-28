@@ -36,7 +36,8 @@ internal static class Preview
         return dialog;
     }
 
-    private static void Print(IWin32Window owner, PrintDocument document)
+    /// <summary>Asks for the printer and prints, without showing a preview.</summary>
+    public static void Print(IWin32Window owner, PrintDocument document)
     {
         // UseEXDialog: without it the dialog does not appear on 64-bit Windows.
         using var choice = new PrintDialog { Document = document, UseEXDialog = true };

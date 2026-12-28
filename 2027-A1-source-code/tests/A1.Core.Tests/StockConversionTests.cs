@@ -18,13 +18,29 @@ public class StockConversionTests
         Assert.Equal("652.17", item.StockUnitPrice);
     }
 
+    [Fact]
+    public void TheIssuedInvoiceFollowsTheCompanyRates()
+    {
+        var source = Source(
+            (IbsCbsRates.StateColumn, "0,05"), (IbsCbsRates.CityColumn, "0,05"), (IbsCbsRates.CbsColumn, "10,4"));
+
+        var invoice = NfeIssueRules.Build(source, Request, new Typing("9,2"));
+
+        var item = new NfeRow(invoice.Items[0].Fields.ToDictionary(f => f.Column, f => (string?)f.Value));
+        Assert.Equal("0.05", item["IBSCBS_pIBSMun"]);
+        Assert.Equal("3.00", item["IBSCBS_vIBSMun"]);
+        Assert.Equal("6.00", item["IBSCBS_vIBS"]);
+        Assert.Equal("10.40", item["IBSCBS_pCBS"]);
+        Assert.Equal("624.00", item["IBSCBS_vCBS"]);
+    }
+
     private static readonly IssueRequest Request =
         new(new DateOnly(2026, 12, 28), new DateOnly(2026, 12, 28), new DateTime(2026, 12, 28, 10, 0, 0), 1, "");
 
     private static NfeRow Row(params (string Column, string Value)[] values) =>
         new(values.ToDictionary(v => v.Column, v => (string?)v.Value, StringComparer.OrdinalIgnoreCase));
 
-    private static IssueSource Source() => new()
+    private static IssueSource Source(params (string, string)[] company) => new()
     {
         PreSale = Row(("Id", "1"), ("VlMercadoria", "6000.00"), ("VlTotalPV", "6000.00")),
         PreSaleItems =
@@ -34,7 +50,7 @@ public class StockConversionTests
         ],
         PreSaleCharges = [],
         Customer = Row(("UF", "RJ")),
-        Company = Row(("UF", "RJ"), ("CNPJ", "11222333000181")),
+        Company = Row([("UF", "RJ"), ("CNPJ", "11222333000181"), .. company]),
         InvoiceType = Row(("Serie", "1"), ("Modelo", "55")),
         CfopTable = [Row(("CFOP", "5102"), ("CST", "00"), ("Situacao", "0"), ("Id", "1"))],
         Config = Row(("cDecQtd", "3"), ("TipoEmissao", "1"), ("EstoqueDepositoPadrao", "1")),

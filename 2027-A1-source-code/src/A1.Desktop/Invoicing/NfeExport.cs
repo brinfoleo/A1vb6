@@ -1,3 +1,4 @@
+using System.Xml;
 using A1.Core.Invoicing;
 
 namespace A1.Desktop.Invoicing;
@@ -57,6 +58,39 @@ internal static class NfeExport
         }
 
         return chosen;
+    }
+
+    /// <summary>
+    /// The text file of an invoice and, beside it, its XML without signature. Only the text file is ever sent: with
+    /// the XML in the send folder, UniNFe would transmit the invoice twice.
+    /// </summary>
+    public static string? SaveInvoice(
+        IWin32Window owner, Services services, NfeDocument document, bool toSend, string sendFolder)
+    {
+        if (SaveFile(owner, services, NfeText.FileName(document.Header), NfeText.Lines(document), toSend) is not { } path)
+        {
+            return null;
+        }
+
+        var folder = Path.GetDirectoryName(Path.GetFullPath(path))!;
+        var send = sendFolder.Trim();
+        if (send != "" && Path.IsPathFullyQualified(send) && string.Equals(
+            Path.TrimEndingDirectorySeparator(Path.GetFullPath(send)), folder, StringComparison.OrdinalIgnoreCase))
+        {
+            return path;
+        }
+
+        try
+        {
+            NfeXml.Build(document).Save(Path.Combine(folder, NfeXml.FileName(document.Header)));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or XmlException or ArgumentException)
+        {
+            // The invoice goes on by its text file.
+            Messages.Info($"O arquivo XML não foi gravado:\n{e.Message}");
+        }
+
+        return path;
     }
 
     /// <summary>Writes the file of an event or a query and sends it. True when it reached the send folder.</summary>

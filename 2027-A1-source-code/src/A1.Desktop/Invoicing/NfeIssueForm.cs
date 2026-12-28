@@ -471,8 +471,7 @@ internal sealed partial class NfeIssueForm : Form
     private void Deliver(NfeDocument document, IssueSource source)
     {
         var send = NfeExport.Ticked(source.InvoiceType["EnvioRF"]);
-        var path = NfeExport.SaveFile(
-            this, _services, NfeText.FileName(document.Header), NfeText.Lines(document), toSend: send);
+        var path = NfeExport.SaveInvoice(this, _services, document, send, source.Config["pEnvio"]);
         if (!send || path is null)
         {
             return;

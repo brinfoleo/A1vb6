@@ -23,7 +23,8 @@ public static class NfeIssueRules
         public string IpiClass = "", IpiCst = "", IpiBase = "", IpiRate = "", Ipi = "";
         public string PisCst = "", PisBase = "", PisRate = "", Pis = "";
         public string CofinsCst = "", CofinsBase = "", CofinsRate = "", Cofins = "";
-        public string IbsBase = "", IbsStateRate = "", IbsState = "", Cbs = "", CbsRate = "";
+        public string IbsBase = "", IbsStateRate = "", IbsState = "", IbsCityRate = "", IbsCity = "", Ibs = "";
+        public string Cbs = "", CbsRate = "";
         public string Taxes = "0.00", CommissionRate = "0.000", Commission = "0.00";
         public string StockUnit = "", StockQuantity = "", StockUnitPrice = "";
     }
@@ -91,7 +92,7 @@ public static class NfeIssueRules
             PisAndCofins(line);
         }
 
-        var ibs = IbsAndCbs(lines);
+        var ibs = IbsAndCbs(lines, IbsCbsRates.From(context.Source.Company));
         foreach (var line in lines)
         {
             line.Taxes = F(N(line.Icms) + N(line.Ipi) + N(line.Pis) + N(line.Cofins), 2);
@@ -269,8 +270,8 @@ public static class NfeIssueRules
         Text("total_IBSUFvIBSUF", F(ibs.State, 2));
         Text("total_IBSMunvDif", "0.00");
         Text("total_IBSMunvDevTrib", "0.00");
-        Text("total_IBSMunvIBSMun", "0.00");
-        Text("total_IBSvIBS", F(ibs.State, 2));
+        Text("total_IBSMunvIBSMun", F(ibs.City, 2));
+        Text("total_IBSvIBS", F(ibs.State + ibs.City, 2));
         Text("total_IBSvCredPres", "0.00");
         Text("total_IBSvCredPresCondSus", "0.00");
         Text("total_CBSvDif", "0.00");
@@ -639,23 +640,28 @@ public static class NfeIssueRules
             : "0.00";
     }
 
-    private static (decimal Base, decimal State, decimal Cbs) IbsAndCbs(List<Line> lines)
+    private static IbsCbsAmounts IbsAndCbs(List<Line> lines, IbsCbsRates rates)
     {
-        decimal totalBase = 0, totalState = 0, totalCbs = 0;
+        // Two decimals, or up to four when the rate needs them.
+        static string Percentage(decimal rate) => rate.ToString("0.00##", CultureInfo.InvariantCulture);
+
+        IbsCbsAmounts total = default;
         foreach (var line in lines)
         {
-            var (basis, state, cbs) = IbsCbs.Calculate(N(line.Value), N(line.Icms), N(line.Pis), N(line.Cofins));
-            line.IbsBase = F(basis, 2);
-            line.IbsStateRate = F(IbsCbs.StateRate, 2);
-            line.IbsState = F(state, 2);
-            line.CbsRate = F(IbsCbs.CbsRate, 2);
-            line.Cbs = F(cbs, 2);
-            totalBase += basis;
-            totalState += state;
-            totalCbs += cbs;
+            var amounts = IbsCbs.Calculate(N(line.Value), N(line.Icms), N(line.Pis), N(line.Cofins), rates);
+            line.IbsBase = F(amounts.Base, 2);
+            line.IbsStateRate = Percentage(rates.State);
+            line.IbsState = F(amounts.State, 2);
+            line.IbsCityRate = Percentage(rates.City);
+            line.IbsCity = F(amounts.City, 2);
+            line.Ibs = F(amounts.State + amounts.City, 2);
+            line.CbsRate = Percentage(rates.Cbs);
+            line.Cbs = F(amounts.Cbs, 2);
+            total = new(total.Base + amounts.Base, total.State + amounts.State, total.City + amounts.City,
+                total.Cbs + amounts.Cbs);
         }
 
-        return (totalBase, totalState, totalCbs);
+        return total;
     }
 
     // The invoice type decides which values are printed; the others are written as zero.
@@ -946,9 +952,9 @@ public static class NfeIssueRules
         Add("IBSCBS_vBC", l.IbsBase);
         Add("IBSCBS_pIBSUF", l.IbsStateRate);
         Add("IBSCBS_vIBSUF", l.IbsState);
-        Add("IBSCBS_pIBSMun", "0.00");
-        Add("IBSCBS_vIBSMun", "0.00");
-        Add("IBSCBS_vIBS", l.IbsState);
+        Add("IBSCBS_pIBSMun", l.IbsCityRate);
+        Add("IBSCBS_vIBSMun", l.IbsCity);
+        Add("IBSCBS_vIBS", l.Ibs);
         Add("IBSCBS_pCBS", l.CbsRate);
         Add("IBSCBS_vCBS", l.Cbs);
         Add("comissao_pComissao", l.CommissionRate);

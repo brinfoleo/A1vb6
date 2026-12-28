@@ -565,9 +565,9 @@ internal sealed partial class NfeListForm : Form
             return;
         }
 
-        var path = NfeExport.SaveFile(
-            this, _services, NfeText.FileName(document.Header), NfeText.Lines(document), toSend: true);
-        if (path is not null && NfeExport.Send(path, Context(invoice).Config["pEnvio"], "NF-e"))
+        var sendFolder = Context(invoice).Config["pEnvio"];
+        var path = NfeExport.SaveInvoice(this, _services, document, toSend: true, sendFolder);
+        if (path is not null && NfeExport.Send(path, sendFolder, "NF-e"))
         {
             // As VB6, the old answer is cleared so the list looks for the new one.
             _events.Update(invoice.AccessKey, new Dictionary<string, string> { ["StatusNFe"] = "" });

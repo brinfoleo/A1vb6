@@ -77,11 +77,11 @@ public class IbsCbsTests
 {
     [Fact]
     public void BaseKeepsTheCentavosAndDeductsTheLinesOwnTaxes() =>
-        Assert.Equal(new IbsCbsAmounts(787.65m, 0.79m, 7.09m), IbsCbs.Calculate(1000m, 180m, 5.75m, 26.60m));
+        Assert.Equal(new IbsCbsAmounts(787.65m, 0.79m, 0m, 7.09m), IbsCbs.Calculate(1000m, 180m, 5.75m, 26.60m, IbsCbsRates.Default));
 
     [Fact]
     public void BaseIsNeverNegative() =>
-        Assert.Equal(new IbsCbsAmounts(0m, 0m, 0m), IbsCbs.Calculate(10m, 8m, 2m, 1m));
+        Assert.Equal(new IbsCbsAmounts(0m, 0m, 0m, 0m), IbsCbs.Calculate(10m, 8m, 2m, 1m, IbsCbsRates.Default));
 }
 
 public class EntryInvoiceTests

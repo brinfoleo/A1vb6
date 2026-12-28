@@ -133,9 +133,10 @@ public static class NfeText
         }
 
         Segment("UB12", Columns("IBSCBS_CST", "IBSCBS_cClassTrib"));
-        Segment("UB15", Columns("IBSCBS_vBC", "IBSCBS_vIBSUF"));
+        string Or(string column, string otherwise) => item[column].Trim() == "" ? otherwise : item[column];
+        Segment("UB15", item["IBSCBS_vBC"], Or("IBSCBS_vIBS", item["IBSCBS_vIBSUF"]));
         lines.Add($"UB17|{item["IBSCBS_pIBSUF"]}||||||{item["IBSCBS_vIBSUF"]}|");
-        lines.Add("UB36|0.00||||||0.00|");
+        lines.Add($"UB36|{Or("IBSCBS_pIBSMun", "0.00")}||||||{Or("IBSCBS_vIBSMun", "0.00")}|");
         lines.Add($"UB55|{item["IBSCBS_pCBS"]}||||||{item["IBSCBS_vCBS"]}|");
     }
 

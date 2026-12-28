@@ -8,51 +8,67 @@ namespace A1.Desktop.Invoicing;
 internal static class InvoiceActions
 {
     /// <summary>
-    /// Our own DANFE, from the XML that UniNFe files when SEFAZ authorises. Without it, the stored invoice can be
-    /// previewed, marked as having no fiscal value.
+    /// Our own DANFE, from the XML that UniNFe files when SEFAZ authorises. Without it, the XML generated in the
+    /// storage folder, or else the stored invoice, is previewed, marked as not authorised.
     /// </summary>
     public static void PrintDanfe(IWin32Window owner, Services services, string accessKey, bool onScreen = false)
     {
         var context = Context(services, accessKey);
+        var cancelled = context.Invoice["canc_nProt"].Trim() != "";
+        var logo = context.Company["fLogotipo"];
         // UniNFe files what SEFAZ authorised under the month of issue.
         var month = DateTime.TryParse(context.Invoice["ide_dEmi"], CultureInfo.InvariantCulture, out var issued)
             ? issued.ToString("yyyyMM", CultureInfo.InvariantCulture) : "";
-        var xml = Path.Combine(context.Config["pBackup"], "Autorizados", month, accessKey + "-procNFe.xml");
-        var logo = context.Company["fLogotipo"];
-        var problem = "Arquivo XML autorizado não encontrado.";
-        if (File.Exists(xml))
+        var authorised = Read(
+            Path.Combine(context.Config["pBackup"], "Autorizados", month, accessKey + "-procNFe.xml"), cancelled);
+        if (authorised is not null)
         {
-            try
+            var printer = new DanfePrinter(authorised, logo);
+            // The VB6 setting: preview first, or go straight to the printer.
+            if (onScreen || NfeExport.Ticked(context.Config["DANFEVisualizar"]))
             {
-                var printer = new DanfePrinter(
-                    Danfe.FromXml(File.ReadAllText(xml), context.Invoice["canc_nProt"].Trim() != ""), logo);
-                // The VB6 setting: preview first, or go straight to the printer.
-                if (onScreen || NfeExport.Ticked(context.Config["DANFEVisualizar"]))
-                {
-                    printer.Preview(owner);
-                }
-                else
-                {
-                    printer.Print(owner);
-                }
-
-                return;
+                printer.Preview(owner);
             }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException or FormatException)
+            else
             {
-                problem = $"Não foi possível ler o XML autorizado.\n{e.Message}";
+                printer.Print(owner);
             }
-        }
 
-        if (!Messages.Confirm(
-            $"{problem}\n{xml}\n\nDeseja visualizar o DANFE com os dados gravados (sem valor fiscal)?"))
-        {
             return;
         }
 
-        var document = services.Invoices.Load(accessKey, needsCharges: false)
-            ?? throw new IssueException("Erro ao localizar a NF-e ou seus itens.");
-        new DanfePrinter(Danfe.FromStored(document), logo).Preview(owner);
+        // Without authorisation it is always previewed, never sent straight to the printer.
+        var generated = Read(
+            Path.Combine(context.Config["pFileArmazenamento"], NfeXml.FileName(context.Invoice)), cancelled);
+        // The name has the number only, which may have been used again for another invoice.
+        if (generated?.AccessKey != accessKey)
+        {
+            var document = services.Invoices.Load(accessKey, needsCharges: false)
+                ?? throw new IssueException("Erro ao localizar a NF-e ou seus itens.");
+            generated = Danfe.FromStored(document);
+        }
+
+        new DanfePrinter(generated, logo).Preview(owner);
+    }
+
+    // Null when the file is not there or cannot be read.
+    private static Danfe? Read(string path, bool cancelled)
+    {
+        if (!File.Exists(path))
+        {
+            return null;
+        }
+
+        try
+        {
+            return Danfe.FromXml(File.ReadAllText(path), cancelled);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or FormatException
+            or System.Xml.XmlException)
+        {
+            Messages.Info($"Não foi possível ler o XML.\n{path}\n{e.Message}");
+            return null;
+        }
     }
 
     /// <summary>VB6 formRHFuncionarioTrocarComissao: who earns the commission. True when changed.</summary>

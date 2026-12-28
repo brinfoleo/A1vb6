@@ -87,25 +87,9 @@ public class DanfeContentTests
     }
 
     [Fact]
-    public void A_stored_invoice_never_has_fiscal_value()
-    {
-        var header = Row(("idNFe", new string('1', 44)), ("nProt", "123"), ("ide_tpAmb", "1"), ("total_vNF", "1.234,50"));
-        var item = Row(("IBSCBS_vIBSMun", "0.00"), ("IBSCBS_pIBSMun", "0.00"), ("det_vProd", "1234.50"));
-        var danfe = Danfe.FromStored(new NfeDocument(
-            header, [item], [], new NfeSettings("-03:00", "", "", ""), new Dictionary<string, string>()));
-
-        Assert.Equal("SEM VALOR FISCAL", danfe.Warning);
-        Assert.Equal("1.234,50", danfe.NoteTotals[^1].Value);
-        Assert.Empty(danfe.Items[0].Rates);
-    }
-
-    [Fact]
     public void A_file_that_is_not_an_nfe_is_refused()
     {
         Assert.Throws<FormatException>(() => Danfe.FromXml("<outro/>"));
         Assert.Throws<FormatException>(() => Danfe.FromXml("not xml"));
     }
-
-    private static NfeRow Row(params (string Column, string Value)[] cells) =>
-        new(cells.ToDictionary(c => c.Column, c => (string?)c.Value, StringComparer.OrdinalIgnoreCase));
 }

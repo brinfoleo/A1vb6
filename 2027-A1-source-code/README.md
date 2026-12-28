@@ -19,12 +19,13 @@ The original VB6 source is in the other folders of this repository.
 ## Read first
 
 1. **Tax rules change on 1 January 2027.** Under the tax reform (LC 214/2025) PIS and COFINS end and CBS is
-   charged at its full rate. The NF-e issue here still follows VB6: CBS 0.90% and IBS 0.10% written in the
-   code, plus PIS and COFINS. Confirm the rates and rules with the accountant before issuing in 2027.
+   charged at its full rate. The IBS (state and municipal) and CBS percentages are now typed in the company
+   register, tab "Documentos"; until then the program uses those of 2026 (0.10%, 0% and 0.90%). It still
+   calculates PIS and COFINS. Confirm the rates and rules with the accountant before issuing in 2027.
 2. **IBS/CBS base differs from VB6, on purpose.** Each line deducts its own ICMS, PIS and COFINS and keeps
    the centavos (never below zero). VB6 deducts the taxes of the last line from every line and keeps whole
-   reais, so the two programs give different IBS/CBS for the same pre-sale. The rule and the rates live in one
-   place: [`IbsCbs.cs`](src/A1.Core/Invoicing/IbsCbs.cs).
+   reais, so the two programs give different IBS/CBS for the same pre-sale. The rule lives in one place:
+   [`IbsCbs.cs`](src/A1.Core/Invoicing/IbsCbs.cs).
 
 ## Status
 
@@ -217,11 +218,17 @@ Finance, stock and payroll:
   storage folder cannot be used.
 - "DANFe" no longer calls UniDANFE: the program draws its own, after the portrait model of NT 2026.010 (tax
   reform), from the authorised XML that UniNFe files. The "Visualizar DANFe" setting chooses between preview and
-  printing. Without the XML, the stored invoice can be previewed, marked "SEM VALOR FISCAL" or "CANCELADA".
+  printing. Without that XML it previews the XML saved in the storage folder, or else the stored invoice, marked
+  "SEM VALOR FISCAL" (or "CANCELADA") and "XML SEM AUTORIZAÇÃO DA SEFAZ" in place of the protocol.
   The prices printed are those of the XML, which assumes that the agreed price already includes IBS and CBS.
   No landscape model, QR code or PDF of its own (use "Microsoft Print to PDF").
 - In stock maintenance the quantity, unit value and total can all be typed, and the missing figure is calculated; VB6
   only multiplies. The typed total is stored as it is.
+- Issuing an invoice saves, beside the UniNFe text file, its XML without signature or protocol. Only the text file
+  is sent. The DANFE preview before authorisation reads an XML built the same way. It was not checked against the
+  SEFAZ schema.
+- The company register has three fields VB6 does not have. Opening it adds the columns `IBSUFAliquota`,
+  `IBSMunAliquota` and `CBSAliquota` to the table `empresas`, which needs a database user allowed to alter tables.
 - The tax manager adds the IBS/CBS base, state and city IBS, CBS and IS, on screen and on both printed registers.
   For purchases they come from the stored XML, so a note without one shows zero. The ICMS of a purchase counts the
   Simples Nacional credit once; VB6 shows it twice on the line.

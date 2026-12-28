@@ -118,7 +118,7 @@ public sealed record Danfe
             IssueDate = Moment(Text(ide, "dhEmi")).Date,
             ExitDate = exitDate,
             ExitTime = exitTime,
-            Protocol = protocol is null ? "" : $"{Text(protocol, "nProt")}  {Written(Text(protocol, "dhRecbto"))}".Trim(),
+            Protocol = protocol is null ? "XML SEM AUTORIZAÇÃO DA SEFAZ" : $"{Text(protocol, "nProt")}  {Written(Text(protocol, "dhRecbto"))}".Trim(),
             Warning = cancelled ? "CANCELADA" : authorised ? "" : "SEM VALOR FISCAL",
             Issuer = Party(emit, "enderEmit"),
             SubstituteRegistration = Text(emit, "IEST"),
@@ -181,80 +181,11 @@ public sealed record Danfe
         };
     }
 
-    /// <summary>The stored invoice, for a preview. It never has fiscal value.</summary>
-    public static Danfe FromStored(NfeDocument document)
-    {
-        var h = document.Header;
-        var charged = h["impfatura"] == "1";
-
-        DanfeParty StoredParty(string prefix) => new(
-            h[prefix + "_xNome"], TaxIdText(h[prefix + "_CNPJ"]), h[prefix + "_IE"],
-            Join(" ", h[prefix + "_xLgr"], h[prefix + "_nro"], h[prefix + "_xCpl"]), h[prefix + "_Bairro"],
-            h[prefix + "_xMun"], h[prefix + "_UF"], PostCodeText(h[prefix + "_CEP"]), h[prefix + "_fone"]);
-
-        string Total(string column) => Money(Stored(h[column]));
-
-        return new Danfe
-        {
-            AccessKey = h["idNFe"],
-            Number = h["ide_nNF"],
-            Series = h["ide_serie"],
-            Direction = h["ide_tpNF"],
-            Nature = h["ide_natOp"],
-            IssueDate = Day(h["ide_dEmi"]),
-            ExitDate = Day(h["ide_dSaiEnt"]),
-            ExitTime = h["ide_hSaiEnt"],
-            Protocol = "",
-            Warning = h["canc_nProt"].Trim() != "" ? "CANCELADA" : "SEM VALOR FISCAL",
-            Issuer = StoredParty("emit"),
-            SubstituteRegistration = h["emit_IEST"],
-            Regime = RegimeName(h["emit_CRT"]),
-            Recipient = StoredParty("dest"),
-            Instalments =
-            [
-                .. document.Charges.Where(c => charged && c["cobr_nDup"] != "").Select(c => new DanfeInstalment(
-                    c["cobr_nDup"], Day(c["cobr_dVenc"]), Money(Stored(c["cobr_vDup"])))),
-            ],
-            NoteTotals =
-            [
-                new("VALOR TOTAL DOS PRODUTOS", Total("total_vProd")),
-                new("VALOR DO FRETE", Total("total_vFrete")),
-                new("VALOR DO SEGURO", Total("total_vSeg")),
-                new("DESCONTO", Total("total_vDesc")),
-                new("OUTRAS DESPESAS", Total("total_vOutro")),
-                new("VALOR TOTAL DA NOTA", Total("total_vNF")),
-            ],
-            IcmsTotals =
-            [
-                new("BASE DE CÁLCULO DO ICMS", Total("total_vBC")),
-                new("VALOR DO ICMS", Total("total_vICMS")),
-                new("BASE DE CÁLCULO DO ICMS ST", Total("total_vBCST")),
-                new("VALOR DO ICMS ST", Total("total_vICMSST")),
-                new("VALOR DO IPI", Total("total_vIPI")),
-            ],
-            IcmsOptional = Optional(
-                ("VALOR DO FCP", Stored(h["total_vFCP"])), ("VALOR DO FCP RETIDO POR ST", ""),
-                ("VALOR DO DIFAL NA UF DE DESTINO", Stored(h["total_vICMSUFDest"])),
-                ("VALOR DO FCP NA UF DE DESTINO", Stored(h["total_vFCPUFDest"]))),
-            ReformTotals =
-            [
-                new("VALOR DA CBS", Total("total_CBSvCBS")),
-                new("VALOR DO IBS UF", Total("total_IBSUFvIBSUF")),
-                new("VALOR DO IBS MUNICÍPIO", Total("total_IBSMunvIBSMun")),
-                new("VALOR DO IMPOSTO SELETIVO", ""),
-            ],
-            ReformOptional = [],
-            Services = [],
-            Transport = new DanfeTransport(
-                FreightName(h["transp_modFrete"]), h["transp_xNome"], TaxIdText(h["transp_CNPJ"]), h["transp_IE"],
-                h["transp_xEnder"], h["transp_xMun"], h["transp_UF"], h["transp_VeicPlaca"], h["transp_VeicUF"], "",
-                h["transp_qVol"], h["transp_esp"], h["transp_marca"], h["transp_nVol"], h["transp_PesoB"],
-                h["transp_PesoL"]),
-            Items = [.. document.Items.Select(StoredItem)],
-            Notes = h["infAdic_InfCpl"],
-            FiscalNotes = "",
-        };
-    }
+    /// <summary>
+    /// The stored invoice, for a preview: its XML is built and read as any other. It never has fiscal value.
+    /// </summary>
+    public static Danfe FromStored(NfeDocument document) =>
+        FromXml(NfeXml.Build(document).ToString(), document.Header["canc_nProt"].Trim() != "");
 
     private static DanfeItem XmlItem(XElement det)
     {
@@ -336,42 +267,6 @@ public sealed record Danfe
             Text(reform, "cClassTrib"), cst, Text(product, "CFOP"), Text(product, "uCom"),
             Quantities(Text(product, "qCom")), Price(Text(product, "vUnCom")), Money(Text(product, "vProd")),
             Stored(Text(product, "vDesc")) == "0" ? "" : Money(Text(product, "vDesc")), bases, rates, amounts);
-    }
-
-    private static DanfeItem StoredItem(NfeRow item)
-    {
-        var bases = new List<(string, string)>();
-        var rates = new List<(string, string)>();
-        var amounts = new List<(string, string)>();
-
-        // The stored columns always exist: a tax without a value is left out.
-        void Tax(string name, string basis, string rate, string amount)
-        {
-            if (Stored(basis) is not ("" or "0"))
-            {
-                bases.Add((name, Money(Stored(basis))));
-            }
-
-            if (Stored(amount) is not ("" or "0") || Stored(rate) is not ("" or "0"))
-            {
-                rates.Add((name, Percent(Stored(rate))));
-                amounts.Add((name, Money(Stored(amount))));
-            }
-        }
-
-        Tax("ICMS", item["ICMS_vBC"], item["ICMS_pICMS"], item["ICMS_vICMS"]);
-        Tax("ICMS ST", item["ICMS_vBCST"], item["ICMS_pICMSST"], item["ICMS_vICMSST"]);
-        Tax("IPI", item["IPI_vBC"], item["IPI_pIPI"], item["IPI_vIPI"]);
-        Tax("IBS/CBS", item["IBSCBS_vBC"], "", "");
-        Tax("IBS UF", "", item["IBSCBS_pIBSUF"], item["IBSCBS_vIBSUF"]);
-        Tax("IBS MUN", "", item["IBSCBS_pIBSMun"], item["IBSCBS_vIBSMun"]);
-        Tax("CBS", "", item["IBSCBS_pCBS"], item["IBSCBS_vCBS"]);
-
-        return new DanfeItem(
-            item["det_cProd"], item["det_xProd"], item["det_InfAdProd"], item["det_NCM"], item["IBSCBS_cClassTrib"],
-            item["ICMS_origem"] + item["ICMS_CST"], item["det_CFOP"], item["det_uCom"],
-            Quantities(Stored(item["det_qCom"])), Price(Stored(item["det_vUnCom"])), Money(Stored(item["det_vProd"])),
-            Stored(item["det_vDesc"]) is "" or "0" ? "" : Money(Stored(item["det_vDesc"])), bases, rates, amounts);
     }
 
     private static DanfeTransport XmlTransport(XElement? transport)

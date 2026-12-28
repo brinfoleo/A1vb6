@@ -11,7 +11,9 @@ internal sealed partial class CompanyForm : RowForm
     {
         InitializeComponent();
         StretchTabs(mainTabs);
+        AddTaxRates();
         MapFields();
+        PrepareTaxRateColumns();
         DigitsOnly(txtCNPJ, txtIE);
         DecimalOnly(txtPISAliquota, txtCOFINSAliquota);
         ConfigureCombos();
@@ -38,7 +40,9 @@ internal sealed partial class CompanyForm : RowForm
     protected override void Prepare() => mainTabs.SelectedIndex = 0;
 
     protected override string? Problem() =>
-        txtCNPJ.Text.Trim() == "" || txtNome.Text.Trim() == "" ? "Informe o CNPJ e o nome da empresa." : null;
+        txtCNPJ.Text.Trim() == "" || txtNome.Text.Trim() == ""
+            ? "Informe o CNPJ e o nome da empresa."
+            : TaxRateProblem();
 
     protected override int? FindIdByTaxId(string taxId) => Companies()
         .Where(row => row.GetValueOrDefault("CNPJ") == taxId)
@@ -59,7 +63,11 @@ internal sealed partial class CompanyForm : RowForm
         base.OnDelete();
     }
 
-    protected override void ShowValues(IReadOnlyDictionary<string, string> row) => mainTabs.SelectedIndex = 0;
+    protected override void ShowValues(IReadOnlyDictionary<string, string> row)
+    {
+        ShowTaxRates(row);
+        mainTabs.SelectedIndex = 0;
+    }
 
     private IReadOnlyList<IReadOnlyDictionary<string, string>> Companies() =>
         Services.Rows.Rows(TableName, shared: true);

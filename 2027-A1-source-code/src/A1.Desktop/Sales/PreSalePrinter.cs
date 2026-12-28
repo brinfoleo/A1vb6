@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Reflection;
 using A1.Core.Common;
 using A1.Core.Customers;
+using A1.Core.Invoicing;
 using A1.Core.Sales;
 using A1.Desktop.Common;
 
@@ -268,6 +269,10 @@ internal sealed class PreSalePrinter(Services services, PreSale preSale, bool wi
 
     private static float Height(Graphics g, PreSaleItem item) => Mm(Places(g, item).Height);
 
+    private IbsCbsAmounts TaxReform(PreSaleItem item) => PreSaleRules.TaxReform(
+        item, preSale.MaterialUse,
+        new NfeRow(_company.ToDictionary(c => c.Key, c => (string?)c.Value, StringComparer.OrdinalIgnoreCase)));
+
     private float Line(Graphics g, PreSaleItem item, float top)
     {
         var (ncm, notes, height) = Places(g, item);
@@ -280,6 +285,9 @@ internal sealed class PreSalePrinter(Services services, PreSale preSale, bool wi
         {
             Text(g, "ICMS:", Left, top, 3969, ncm, 560);
             Text(g, item.IcmsRate.ToString("0.##", Brazil), Left, top, 4535, ncm, 1140);
+            var taxes = TaxReform(item);
+            Text(g, $"IBS: {Amount(taxes.State + taxes.City)}   CBS: {Amount(taxes.Cbs)}", Left, top, 6490, ncm, 3752,
+                alignment: StringAlignment.Far);
             Text(g, Amount(item.UnitPrice), Left, top, 6490, 63, 1474, alignment: StringAlignment.Far);
             Text(g, item.IpiRate.ToString("0.##", Brazil), Left, top, 8078, 71, 608);
             Text(g, Amount(item.Total), Left, top, 8784, 63, 1458, alignment: StringAlignment.Far);
@@ -305,6 +313,20 @@ internal sealed class PreSalePrinter(Services services, PreSale preSale, bool wi
                 var y = i == 4 ? 991 : 142 + i * 212;
                 Text(g, charges[i].Label, Left, top, 7227, y, 1488, alignment: StringAlignment.Far);
                 Text(g, MoneyText.Format(charges[i].Value), Left, top, 8786, y, 1488, alignment: StringAlignment.Far);
+            }
+
+            var reform = preSale.Items.Select(TaxReform).ToList();
+            (string Label, decimal Value)[] foreseen =
+            [
+                ("Base IBS/CBS:", reform.Sum(t => t.Base)), ("IBS:", reform.Sum(t => t.State + t.City)),
+                ("CBS:", reform.Sum(t => t.Cbs)),
+            ];
+            Text(g, "Tributos da reforma (previsão, já incluídos no preço)", Left, top, 113, 142, 5000, bold: true);
+            for (var i = 0; i < foreseen.Length; i++)
+            {
+                Text(g, foreseen[i].Label, Left, top, 113, 354 + i * 212, 1500, alignment: StringAlignment.Far);
+                Text(g, MoneyText.Format(foreseen[i].Value), Left, top, 1700, 354 + i * 212, 1488,
+                    alignment: StringAlignment.Far);
             }
 
             Rule(g, top, 7510, 1240, 10345, 1240);

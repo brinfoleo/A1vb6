@@ -229,6 +229,9 @@ Finance, stock and payroll:
   SEFAZ schema.
 - The company register has three fields VB6 does not have. Opening it adds the columns `IBSUFAliquota`,
   `IBSMunAliquota` and `CBSAliquota` to the table `empresas`, which needs a database user allowed to alter tables.
+- The pre-sale shows the IBS and CBS foreseen, per line and in total, on screen and on the printed quotation or
+  order (not on the packing list). PIS, COFINS and ICMS are estimated to reach the base, because the invoice type
+  is only chosen on issue: the NF-e amounts are the final ones.
 - The tax manager adds the IBS/CBS base, state and city IBS, CBS and IS, on screen and on both printed registers.
   For purchases they come from the stored XML, so a note without one shows zero. The ICMS of a purchase counts the
   Simples Nacional credit once; VB6 shows it twice on the line.

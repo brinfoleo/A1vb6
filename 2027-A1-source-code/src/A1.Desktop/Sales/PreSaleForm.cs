@@ -1,5 +1,6 @@
 using A1.Core.Common;
 using A1.Core.Customers;
+using A1.Core.Invoicing;
 using A1.Core.Sales;
 using A1.Desktop.Common;
 
@@ -20,6 +21,9 @@ internal sealed partial class PreSaleForm : RecordForm
     private List<Instalment> _instalments = [];
     private int _customerId;
     private bool _loading;
+    private TextBox _ibsBox = null!, _cbsBox = null!, _taxBaseBox = null!;
+    // For the PIS, COFINS, IBS and CBS rates.
+    private readonly NfeRow _company;
 
     /// <param name="id">The pre-sale to show on opening, or zero for none.</param>
     public PreSaleForm(Services services, int id = 0) : base(services.Audit)
@@ -27,6 +31,9 @@ internal sealed partial class PreSaleForm : RecordForm
         (_services, _opening) = (services, id);
         _preSales = services.PreSales;
         _settings = _preSales.Settings();
+        _company = new NfeRow(
+            (services.Rows.Get("empresas", services.CompanyId, shared: true) ?? new Dictionary<string, string>())
+            .ToDictionary(c => c.Key, c => (string?)c.Value, StringComparer.OrdinalIgnoreCase));
         _permissions = services.Permissions.For(LegacyName);
         InitializeComponent();
         SetUpHeader();
@@ -341,7 +348,7 @@ internal sealed partial class PreSaleForm : RecordForm
             ("ID", 45), ("Referência", 80), ("Descrição", 260), ("NCM", 65), ("CST", 35), ("Unid.", 40),
             ("Qtd.", 55), ("Vl. Unitário", 80), ("Subtotal", 80), ("IPI", 70), ("Desconto", 70), ("Total", 85),
             ("IPI %", 45), ("ICMS %", 50), ("Base ST", 70), ("ICMS ST", 70), ("FCP %", 45), ("Pedido", 70),
-            ("Item", 40), ("Obs.", 120), ("Compl. NFe", 120), ("No total", 55),
+            ("Item", 40), ("Obs.", 120), ("Compl. NFe", 120), ("No total", 55), ("IBS", 65), ("CBS", 65),
         })
         {
             msfgItens.Columns.Add(new DataGridViewTextBoxColumn
@@ -416,9 +423,50 @@ internal sealed partial class PreSaleForm : RecordForm
         }
     }
 
+    // IBS and CBS, which the VB6 screen does not have, on a third line of the totals.
+    private void AddTaxReformTotals()
+    {
+        // The designer positions may have been scaled; the freight box, 125 wide, gives the factor.
+        var scale = txtFrete.Width / 125f;
+        TextBox Add(string caption, int x, int labelWidth, TextBox above)
+        {
+            var label = new Label
+            {
+                Text = caption, TextAlign = ContentAlignment.TopRight,
+                Location = new Point((int)(x * scale), (int)(71 * scale)),
+                Size = new Size((int)(labelWidth * scale), (int)(13 * scale)),
+            };
+            var box = new TextBox
+            {
+                Location = new Point(above.Left, (int)(68 * scale)), Size = above.Size,
+            };
+            Frame3.Controls.AddRange([label, box]);
+            return box;
+        }
+
+        (_ibsBox, _cbsBox) = (Add("IBS:", 0, 49, txtFrete), Add("CBS:", 188, 65, txtSeguro));
+        _taxBaseBox = Add("Base IBS/CBS:", 380, 85, txtDesconto);
+    }
+
+    private IbsCbsAmounts TaxReform(PreSaleItem item) => PreSaleRules.TaxReform(
+        item, SelectedUse, _company);
+
     private void SetUpTotals()
     {
-        foreach (var box in new[] { txtItens, txtMercadoria, txtIPI, txtDesconto, txtvICMSST, txtTotalPV })
+        AddTaxReformTotals();
+        // The use of the material changes the ICMS and so the IBS/CBS base.
+        optMaterialPara_1.CheckedChanged += (_, _) =>
+        {
+            if (!_loading && IsEditing)
+            {
+                ShowItems();
+                Recalculate();
+            }
+        };
+        foreach (var box in new[]
+        {
+            txtItens, txtMercadoria, txtIPI, txtDesconto, txtvICMSST, txtTotalPV, _ibsBox, _cbsBox, _taxBaseBox,
+        })
         {
             box.ReadOnly = true;
             box.TabStop = false;
@@ -606,7 +654,8 @@ internal sealed partial class PreSaleForm : RecordForm
                 MoneyText.Format(i.IpiValue), MoneyText.Format(i.Discount), MoneyText.Format(i.Total),
                 i.IpiRate.ToString("0.#####"), i.IcmsRate.ToString("0.#####"), MoneyText.Format(i.SubstitutionBase),
                 MoneyText.Format(i.SubstitutionValue), i.FcpRate.ToString("0.#####"), i.OrderNumber, i.OrderLine,
-                i.Notes, i.InvoiceDescription, i.CountsInTotal ? "S" : "N");
+                i.Notes, i.InvoiceDescription, i.CountsInTotal ? "S" : "N",
+                MoneyText.Format(TaxReform(i).State + TaxReform(i).City), MoneyText.Format(TaxReform(i).Cbs));
         }
     }
 
@@ -648,6 +697,10 @@ internal sealed partial class PreSaleForm : RecordForm
         txtDesconto.Text = MoneyText.Format(totals.Discount);
         txtvICMSST.Text = MoneyText.Format(totals.Substitution);
         txtTotalPV.Text = MoneyText.Format(totals.Total);
+        var taxes = _items.Select(TaxReform).ToList();
+        _ibsBox.Text = MoneyText.Format(taxes.Sum(t => t.State + t.City));
+        _cbsBox.Text = MoneyText.Format(taxes.Sum(t => t.Cbs));
+        _taxBaseBox.Text = MoneyText.Format(taxes.Sum(t => t.Base));
     }
 
     private void ShowInstalments()

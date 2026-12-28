@@ -1,3 +1,5 @@
+using A1.Core.Stock;
+using A1.Core.Invoicing;
 using System.Globalization;
 
 namespace A1.Core.Sales;
@@ -30,6 +32,25 @@ public static class PreSaleRules
             Round(taxed * item.IcmsRate / 100, decimals),
             Round(taxed * item.FcpRate / 100, decimals),
             subtotal + ipi + item.SubstitutionValue - item.Discount);
+    }
+
+    /// <summary>
+    /// IBS and CBS foreseen for one line, with the base of the invoice. The invoice type, chosen later, may change
+    /// PIS, COFINS or ICMS, so the amounts of the NF-e are the final ones.
+    /// </summary>
+    public static IbsCbsAmounts TaxReform(PreSaleItem item, MaterialUse? use, NfeRow company)
+    {
+        var cst = item.Cst.Trim();
+        // No ICMS of its own: exempt, already substituted, or Simples Nacional (three digits).
+        var icmsRate = cst is "30" or "40" or "41" or "50" or "60" || cst.Length == 3 ? 0 : item.IcmsRate;
+        var icmsBase = use == MaterialUse.Consumption ? item.Subtotal + item.IpiValue : item.Subtotal;
+        decimal Share(decimal value, decimal rate) => Round(value * rate / 100, 2);
+
+        return IbsCbs.Calculate(
+            item.Subtotal, Share(icmsBase, icmsRate),
+            Share(item.Subtotal, ProductRules.Number(company["PISAliquota"])),
+            Share(item.Subtotal, ProductRules.Number(company["COFINSAliquota"])),
+            IbsCbsRates.From(company));
     }
 
     public static PreSaleTotals Totals(

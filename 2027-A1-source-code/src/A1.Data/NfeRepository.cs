@@ -84,6 +84,12 @@ public sealed class NfeRepository(Database database, Session session) : INfeRepo
         "SELECT Id FROM financeirocontasprcadastro WHERE Id_Empresa = @company AND ide_NFe = @key ORDER BY Vencimento, Id",
         r => r.Number("Id"), Company, ("@key", accessKey));
 
+    public (string AccessKey, int SellerId)? FindByNumber(int number) => database.Query(
+        "SELECT IdNFe, ger_Vendedor FROM faturamentonfe " +
+        "WHERE Id_Empresa = @company AND CAST(ide_nNF AS UNSIGNED) = @number ORDER BY Id DESC LIMIT 1",
+        r => ((string AccessKey, int SellerId)?)(r.Text("IdNFe"), r.Number("ger_Vendedor")),
+        Company, ("@number", number)).FirstOrDefault();
+
     public NfeDocument? Load(string accessKey, bool needsCharges = true)
     {
         var header = Rows("faturamentonfe", accessKey).FirstOrDefault();

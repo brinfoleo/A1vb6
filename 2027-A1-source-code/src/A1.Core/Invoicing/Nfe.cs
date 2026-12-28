@@ -55,6 +55,9 @@ public interface INfeRepository
     /// <summary>The receivable titles the invoice created.</summary>
     IReadOnlyList<int> TitleIds(string accessKey);
 
+    /// <summary>The newest invoice with this number, and who sold it; null when there is none.</summary>
+    (string AccessKey, int SellerId)? FindByNumber(int number);
+
     /// <summary>
     /// Null when the invoice or its items are missing, or its charges when <paramref name="needsCharges"/> is set.
     /// </summary>

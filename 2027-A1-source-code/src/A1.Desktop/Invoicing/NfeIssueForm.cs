@@ -480,7 +480,7 @@ internal sealed partial class NfeIssueForm : Form
 
         if (NfeExport.Ticked(source.Config["PreviewDanfe"]))
         {
-            new DanfePrinter(document, source.Company["fLogotipo"]).Preview(this);
+            new DanfePrinter(Danfe.FromStored(document), source.Company["fLogotipo"]).Preview(this);
             if (!Messages.Confirm(
                 "Depois de solicitada a autorização à SEFAZ, a Nota Fiscal não poderá ser modificada.\n\n" +
                 "Deseja realmente enviar esta solicitação?"))

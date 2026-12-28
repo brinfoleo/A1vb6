@@ -270,22 +270,23 @@ public sealed class TitleRepository(Database database, Session session) : ITitle
         });
 
     public IReadOnlyList<LedgerEntry> Ledger(int accountId, DateOnly from, DateOnly to) => database.Query(
-        "SELECT Data, Documento, Descricao, CD, Valor, Saldo FROM financeirocontahistorico " +
-        "WHERE Id_Empresa = @company AND IDConta = @account AND Data BETWEEN @from AND @to ORDER BY Id LIMIT 5000",
+        "SELECT Id, tpDoc, Data, Documento, Descricao, CD, Valor, Saldo FROM financeirocontahistorico " +
+        "WHERE Id_Empresa = @company AND IDConta = @account AND Data BETWEEN @from AND @to ORDER BY Data, Id LIMIT 5000",
         r =>
         {
             var row = NfeRepository.ReadRow(r);
             var date = DateOnly.TryParse(row["Data"], CultureInfo.InvariantCulture, out var day)
                 ? day.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture) : "";
-            return new LedgerEntry(date, row["Documento"], row["Descricao"], row["CD"] == "C", row["Valor"], row["Saldo"]);
+            return new LedgerEntry(date, row["Documento"], row["Descricao"], row["CD"] == "C", row["Valor"], row["Saldo"],
+                (int)Number(row["Id"]), (int)Number(row["tpDoc"]));
         },
         Company, ("@account", accountId), ("@from", Iso(from)), ("@to", Iso(to)));
 
     public void Post(int accountId, bool credit, DateOnly date, string document, string description, decimal value)
     {
-        if (accountId == 0 || value <= 0 || description.Trim() == "")
+        if (accountId == 0 || value <= 0)
         {
-            throw new IssueException("Informe a conta, a descrição e um valor maior que zero.");
+            throw new IssueException("Informe a conta e um valor maior que zero.");
         }
 
         database.InTransaction("Account entry", transaction =>
@@ -294,6 +295,38 @@ public sealed class TitleRepository(Database database, Session session) : ITitle
             return 0;
         });
     }
+
+    public decimal Balance(int accountId) => Number(database.Query(
+        "SELECT Saldo FROM financeiroconta WHERE Id_Empresa = @company AND Id = @id",
+        NfeRepository.ReadRow, Company, ("@id", accountId)).FirstOrDefault()?["Saldo"] ?? "0");
+
+    private const string History =
+        "SELECT Id, CD, Valor FROM financeirocontahistorico WHERE Id_Empresa = @company AND IDConta = @account " +
+        "ORDER BY Data, Id";
+
+    private static (bool Credit, decimal Value) Movement(NfeRow row) => (row["CD"] == "C", Number(row["Valor"]));
+
+    public decimal CalculatedBalance(int accountId) => LedgerRules.Balances(
+        database.Query(History, NfeRepository.ReadRow, Company, ("@account", accountId)).Select(Movement))
+        .LastOrDefault();
+
+    public void RecalculateBalance(int accountId) => database.InTransaction("Account balance", transaction =>
+    {
+        var rows = transaction.Query(History + " FOR UPDATE", NfeRepository.ReadRow, Company, ("@account", accountId))
+            .ToList();
+        var balances = LedgerRules.Balances(rows.Select(Movement));
+        for (var i = 0; i < rows.Count; i++)
+        {
+            transaction.Execute(
+                "UPDATE financeirocontahistorico SET Saldo = @balance WHERE Id_Empresa = @company AND Id = @id",
+                Company, ("@balance", PreSaleRules.Stored(balances[i], 2)), ("@id", rows[i]["Id"]));
+        }
+
+        transaction.Execute(
+            "UPDATE financeiroconta SET Saldo = @balance WHERE Id_Empresa = @company AND Id = @id",
+            Company, ("@balance", PreSaleRules.Stored(balances.LastOrDefault(), 2)), ("@id", accountId));
+        return 0;
+    });
 
     // VB6 MovimentarConta: a history line with the new balance, then the balance on the account.
     private void Entry(

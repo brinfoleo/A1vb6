@@ -56,7 +56,7 @@ screen: **nobody has yet used these screens by hand**, apart from the first regi
 | Reports | Customers, pre-sales, invoices, income statement (DRE), CSV export | Queries run |
 
 Not tested at all: **printing** (boletos, pre-sale, reports, time sheet), sending a text file to UniNFe,
-bank registration, UniDANFE, a real e-mail server, and Bradesco slips with the bank.
+bank registration, the DANFE on paper and from a real authorised XML, a real e-mail server, and Bradesco slips with the bank.
 
 ## Layout compared with VB6
 
@@ -215,8 +215,13 @@ Finance, stock and payroll:
 - The files of "Consultar Situação", cancellation, correction letter and voided numbers are written to the
   storage folder but not copied to the send folder, as VB6 does. The program asks where to save only when the
   storage folder cannot be used.
-- "DANFe" calls UniDANFE, as VB6 does, when the authorised XML and the program are found; otherwise it offers
-  a preview drawn from the stored invoice (marked when cancelled or without fiscal value).
+- "DANFe" no longer calls UniDANFE: the program draws its own, after the portrait model of NT 2026.010 (tax
+  reform), from the authorised XML that UniNFe files. The "Visualizar DANFe" setting chooses between preview and
+  printing. Without the XML, the stored invoice can be previewed, marked "SEM VALOR FISCAL" or "CANCELADA".
+  The prices printed are those of the XML, which assumes that the agreed price already includes IBS and CBS.
+  No landscape model, QR code or PDF of its own (use "Microsoft Print to PDF").
+- "Recalcular Saldo" of the account statement adds up the chosen account only and asks before saving; VB6 mixes all
+  accounts. "Consultar NFe" shows the newest invoice with the number typed.
 - The duplicata, the cancellation protocol and the correction letter are new, simpler layouts.
 - The correction letter and cancellation screens ask for confirmation before cancelling.
 - An invoice type needs a model and a series.

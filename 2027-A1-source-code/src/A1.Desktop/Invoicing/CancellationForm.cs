@@ -122,10 +122,7 @@ internal sealed class CancellationForm : CrudForm
             return;
         }
 
-        var document = _services.Invoices.Load(_key.Text, needsCharges: false)
-            ?? throw new IssueException("Erro ao localizar a NF-e ou seus itens.");
-        var company = _services.Rows.Get("empresas", _services.CompanyId, shared: true);
-        new DanfePrinter(document, company?.GetValueOrDefault("fLogotipo") ?? "").Preview(this);
+        InvoiceActions.PrintDanfe(this, _services, _key.Text);
     });
 
     private void PrintProtocol() => Guard(() =>

@@ -367,7 +367,6 @@ internal sealed class SalesManagerForm : Form
         new PreSalePrinter(_services, preSale, true).Preview(this);
     }
 
-    // As VB6 does here, the DANFE drawn from the stored invoice.
     private void ShowDanfe()
     {
         if (_accessKey == "")
@@ -376,10 +375,7 @@ internal sealed class SalesManagerForm : Form
             return;
         }
 
-        var document = _services.Invoices.Load(_accessKey, needsCharges: false)
-            ?? throw new IssueException("NF-e não encontrada.");
-        var company = _services.Rows.Get("empresas", _services.CompanyId, shared: true);
-        new DanfePrinter(document, company?.GetValueOrDefault("fLogotipo") ?? "").Preview(this);
+        InvoiceActions.PrintDanfe(this, _services, _accessKey);
     }
 
     private void ShowOverdue()

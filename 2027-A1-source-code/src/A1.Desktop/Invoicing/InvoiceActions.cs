@@ -7,40 +7,52 @@ namespace A1.Desktop.Invoicing;
 /// <summary>Actions on an invoice that more than one screen offers.</summary>
 internal static class InvoiceActions
 {
-    // As VB6: UniDANFe prints from the authorised XML; when it cannot, our own "espelho" is offered.
-    public static void PrintDanfe(IWin32Window owner, Services services, string accessKey)
+    /// <summary>
+    /// Our own DANFE, from the XML that UniNFe files when SEFAZ authorises. Without it, the stored invoice can be
+    /// previewed, marked as having no fiscal value.
+    /// </summary>
+    public static void PrintDanfe(IWin32Window owner, Services services, string accessKey, bool onScreen = false)
     {
         var context = Context(services, accessKey);
-        var program = Path.Combine(context.Config["pUniDANFe"], "Unidanfe.exe");
         // UniNFe files what SEFAZ authorised under the month of issue.
         var month = DateTime.TryParse(context.Invoice["ide_dEmi"], CultureInfo.InvariantCulture, out var issued)
             ? issued.ToString("yyyyMM", CultureInfo.InvariantCulture) : "";
         var xml = Path.Combine(context.Config["pBackup"], "Autorizados", month, accessKey + "-procNFe.xml");
         var logo = context.Company["fLogotipo"];
-        var missing = !File.Exists(xml) ? "Arquivo XML não encontrado."
-            : !File.Exists(program) ? "UniDANFe não encontrado. Confira a pasta em Configurações."
-            : "";
-        if (missing == "")
+        var problem = "Arquivo XML autorizado não encontrado.";
+        if (File.Exists(xml))
         {
-            var cancelled = context.Invoice["canc_nProt"] == "" ? 0 : 1;
-            var show = context.Config["DANFEVisualizar"] is { Length: > 0 } value ? value : "0";
-            // The argument style UniDANFe reads, so it is not passed as a list.
-            using var process = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(program)
+            try
             {
-                Arguments = $"I=\"selecionar\" A=\"{xml}\" CC=\"{cancelled}\" M=1 V={show} L=\"{logo}\"",
-                UseShellExecute = false,
-            });
-            return;
+                var printer = new DanfePrinter(
+                    Danfe.FromXml(File.ReadAllText(xml), context.Invoice["canc_nProt"].Trim() != ""), logo);
+                // The VB6 setting: preview first, or go straight to the printer.
+                if (onScreen || NfeExport.Ticked(context.Config["DANFEVisualizar"]))
+                {
+                    printer.Preview(owner);
+                }
+                else
+                {
+                    printer.Print(owner);
+                }
+
+                return;
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or FormatException)
+            {
+                problem = $"Não foi possível ler o XML autorizado.\n{e.Message}";
+            }
         }
 
-        if (!Messages.Confirm($"{missing}\n\nDeseja visualizar o espelho da nota fiscal?"))
+        if (!Messages.Confirm(
+            $"{problem}\n{xml}\n\nDeseja visualizar o DANFE com os dados gravados (sem valor fiscal)?"))
         {
             return;
         }
 
         var document = services.Invoices.Load(accessKey, needsCharges: false)
             ?? throw new IssueException("Erro ao localizar a NF-e ou seus itens.");
-        new DanfePrinter(document, logo).Preview(owner);
+        new DanfePrinter(Danfe.FromStored(document), logo).Preview(owner);
     }
 
     /// <summary>VB6 formRHFuncionarioTrocarComissao: who earns the commission. True when changed.</summary>

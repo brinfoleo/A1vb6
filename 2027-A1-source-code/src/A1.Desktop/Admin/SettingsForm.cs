@@ -162,6 +162,8 @@ internal sealed partial class SettingsForm : RowForm
             };
         }
 
+        // UniDANFe is no longer used; VB6 still reads its folder, so the setting is only hidden.
+        Frame7.Visible = false;
         btnTestarEmail.Click += (_, _) => Messages.NotMigrated();
         btoConsultarValCertDigital.Click += (_, _) => Messages.NotMigrated();
     }

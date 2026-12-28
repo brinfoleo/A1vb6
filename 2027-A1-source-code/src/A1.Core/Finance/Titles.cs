@@ -1,3 +1,4 @@
+using A1.Core.Stock;
 using System.Globalization;
 using A1.Core.Customers;
 using A1.Core.Invoicing;
@@ -81,7 +82,32 @@ public sealed record TitleLists(
 
 /// <summary>A line of the account ledger.</summary>
 public sealed record LedgerEntry(
-    string Date, string Document, string Description, bool Credit, string Value, string Balance);
+    string Date, string Document, string Description, bool Credit, string Value, string Balance, int Id = 0,
+    int DocumentType = 0);
+
+/// <summary>The sums of the statement of an account (VB6 formFinanceiroContaExtrato).</summary>
+public static class LedgerRules
+{
+    /// <summary>
+    /// "Agrupar Movimento": one line for each day, document type and side, with the values added up. Such a line
+    /// has no document number or balance, and is described by its document type.
+    /// </summary>
+    public static IReadOnlyList<LedgerEntry> Group(
+        IEnumerable<LedgerEntry> entries, IReadOnlyDictionary<int, string> documentTypes) =>
+    [
+        .. entries.GroupBy(e => (e.Date, e.DocumentType, e.Credit)).Select(g => new LedgerEntry(
+            g.Key.Date, "", documentTypes.GetValueOrDefault(g.Key.DocumentType, ""), g.Key.Credit,
+            g.Sum(e => ProductRules.Number(e.Value)).ToString("0.00", CultureInfo.InvariantCulture), "",
+            g.First().Id, g.Key.DocumentType)),
+    ];
+
+    /// <summary>The balance after each entry, taken in the order given and starting from nothing.</summary>
+    public static IReadOnlyList<decimal> Balances(IEnumerable<(bool Credit, decimal Value)> entries)
+    {
+        var balance = 0m;
+        return [.. entries.Select(e => balance += e.Credit ? e.Value : -e.Value)];
+    }
+}
 
 public interface ITitleRepository
 {
@@ -107,6 +133,15 @@ public interface ITitleRepository
     int Settle(IReadOnlyList<int> ids, DateOnly on, int accountId);
 
     IReadOnlyList<LedgerEntry> Ledger(int accountId, DateOnly from, DateOnly to);
+
+    /// <summary>The stored balance of an account.</summary>
+    decimal Balance(int accountId);
+
+    /// <summary>The balance that all the entries of the account add up to.</summary>
+    decimal CalculatedBalance(int accountId);
+
+    /// <summary>Rewrites the balance of every entry of the account, and of the account, from its entries.</summary>
+    void RecalculateBalance(int accountId);
 
     /// <summary>A manual entry on an account (VB6 formFinanceiroContaMov).</summary>
     void Post(int accountId, bool credit, DateOnly date, string document, string description, decimal value);
